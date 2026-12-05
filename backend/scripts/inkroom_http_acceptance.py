@@ -14,6 +14,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from http.cookiejar import CookieJar
 import json
+import os
 from pathlib import Path
 import socket
 import sqlite3
@@ -67,7 +68,12 @@ def check(condition: bool, code: str) -> None:
 def require_free_port() -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         try:
+            # Match the POSIX server on a restart while old connections are in TIME_WAIT.
+            # listen() still rejects an active listener. Windows retains its exclusive probe.
+            if os.name == "posix":
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(("127.0.0.1", PORT))
+            probe.listen(1)
         except OSError:
             raise RuntimeError("INKROOM_QA_PORT_OCCUPIED_8003") from None
 

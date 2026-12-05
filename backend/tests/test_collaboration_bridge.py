@@ -321,11 +321,16 @@ def test_route_auth_origin_and_sse_resume(bridge):
         controller.settings, controller.service = old_settings, old_service
 
 
-def test_main_lifespan_runs_file_backed_mock_bridge(monkeypatch):
+def test_main_lifespan_runs_file_backed_mock_bridge(monkeypatch, tmp_path):
     from backend.main import app
 
     token = "lifespan-token-0123456789abcdef"
-    db_path = (Path("data") / f".test-collaboration-lifespan-{uuid.uuid4()}.db").resolve()
+    db_path = tmp_path / "mock-bridge.db"
+    # The mock needs no runtime install. Supply an absolute host-native path
+    # so settings validation never inherits a developer-specific launcher.
+    mock_bin = tmp_path / "unused-dsh" / "lib" / "bin.js"
+    monkeypatch.setenv("WENYAN_COLLABORATION_DSH_BIN", str(mock_bin))
+    assert not mock_bin.exists()
     monkeypatch.setenv("WENYAN_COLLABORATION_ENABLED", "1")
     monkeypatch.setenv("WENYAN_COLLABORATION_RUNTIME", "mock")
     monkeypatch.setenv("WENYAN_COLLABORATION_REAL_CALLS_ENABLED", "0")

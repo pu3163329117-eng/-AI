@@ -4,18 +4,18 @@ import json
 from pathlib import Path
 import shutil
 from types import SimpleNamespace
-import uuid
 
 import pytest
 
-from backend.config import ROOT
 from backend.scripts import install_dsh_voice_assets as install
 
 
 @pytest.fixture
-def voice_files(monkeypatch):
-    root = ROOT / "output" / f"voice-download-test-{uuid.uuid4()}"
-    root.mkdir(parents=True)
+def voice_files(tmp_path, monkeypatch):
+    root = tmp_path
+    # Model the supported platform only inside the installer.  Never change
+    # the process-wide os.name (pathlib and pytest retain their native paths).
+    monkeypatch.setattr(install, "os", SimpleNamespace(name="nt", environ={}))
     package = root / "package"
     (package / "runtime").mkdir(parents=True)
     payloads = {name: ("synthetic-" + name).encode() for name in ("model.int8.onnx", "tokens.txt", "silero_vad.onnx")}
@@ -30,21 +30,22 @@ def voice_files(monkeypatch):
     monkeypatch.setattr(install, "DESTINATION", root / "cache")
     monkeypatch.setattr(install, "MANIFEST_SHA", hashlib.sha256(raw).hexdigest())
     monkeypatch.setattr(install, "__file__", str(root / "backend" / "scripts" / "installer.py"))
-    monkeypatch.delenv("DSH_HOME", raising=False)
     calls = []
     def fake_curl(args, **kwargs):
         assert args[1] == "--disable" and args[args.index("--retry") + 1] == "0"
         assert "--max-filesize" in args and kwargs["timeout"] == 1210
         target = Path(args[args.index("--output") + 1])
+        assert target.resolve().is_relative_to(root)
         target.write_bytes(payloads[args[-1].rsplit("/", 1)[1]])
         calls.append(args)
         return SimpleNamespace(returncode=0)
-    monkeypatch.setattr(install.subprocess, "run", fake_curl)
-    monkeypatch.setattr(install.shutil, "which", lambda _: "synthetic-curl.exe")
-    monkeypatch.setattr(install.shutil, "disk_usage", lambda _: SimpleNamespace(free=2_000_000_000))
-    yield root, payloads, calls
-    assert root.parent == ROOT / "output" and root.name.startswith("voice-download-test-")
-    shutil.rmtree(root)
+    monkeypatch.setattr(install, "subprocess", SimpleNamespace(run=fake_curl))
+    monkeypatch.setattr(install, "shutil", SimpleNamespace(
+        which=lambda _: "synthetic-curl.exe",
+        disk_usage=lambda _: SimpleNamespace(free=2_000_000_000),
+        copyfileobj=shutil.copyfileobj,
+    ))
+    return root, payloads, calls
 
 
 def test_preflight_does_not_download_or_create_cache(voice_files, monkeypatch):
@@ -83,9 +84,18 @@ def test_manifest_change_fails_before_download(voice_files):
 
 
 def test_custom_home_refuses_default_destination(voice_files, monkeypatch):
-    monkeypatch.setenv("DSH_HOME", "synthetic-custom-home")
+    monkeypatch.setitem(install.os.environ, "DSH_HOME", "synthetic-custom-home")
     with pytest.raises(RuntimeError, match="DEFAULT_WINDOWS_DSH_HOME_REQUIRED"):
         install.plan()
+
+
+def test_unsupported_platform_refuses_before_access_or_download(voice_files, monkeypatch):
+    _, _, calls = voice_files
+    monkeypatch.setattr(install.os, "name", "posix")
+    monkeypatch.setattr(install, "reject_links", lambda _: pytest.fail("unexpected filesystem access"))
+    with pytest.raises(RuntimeError, match="DEFAULT_WINDOWS_DSH_HOME_REQUIRED"):
+        install.plan()
+    assert calls == [] and not install.DESTINATION.exists()
 
 
 def test_invalid_download_never_publishes_or_retries(voice_files, monkeypatch):

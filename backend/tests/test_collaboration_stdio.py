@@ -385,11 +385,24 @@ def test_profile_prepare_refuses_home_override_outside_data_and_path_traversal()
         replace(CollaborationSettings(), profile_name="../other").validate()
 
 
-def test_pinned_installation_metadata_and_dedicated_profile_are_verified_without_starting_harness():
+def test_pinned_installation_metadata_and_dedicated_profile_are_verified_without_starting_harness(monkeypatch):
     directory = ROOT / "data" / f".test-collaboration-profile-{uuid.uuid4()}"
-    adapter = DshStdioAdapter(replace(CollaborationSettings(), dsh_home=directory / "home", workspace=directory / "workspace"))
+    package = directory / "synthetic-package"
+    launcher = package / "lib" / "bin.js"
+    adapter = DshStdioAdapter(replace(CollaborationSettings(), dsh_bin=launcher,
+                                      dsh_home=directory / "home", workspace=directory / "workspace"))
+    def forbidden_launch(*args, **kwargs):
+        pytest.fail("metadata and profile validation must not launch a process")
+    monkeypatch.setattr(subprocess, "Popen", forbidden_launch)
     try:
-        adapter._verify_runtime()  # package.json only, never launcher or model
+        launcher.parent.mkdir(parents=True)
+        launcher.write_text("// Synthetic metadata fixture only.\n", encoding="utf-8")
+        metadata = package / "package.json"
+        metadata.write_text(json.dumps({"version": "0.0.0-fixture"}), encoding="utf-8")
+        with pytest.raises(RuntimeFailure, match="DSH_VERSION_MISMATCH"):
+            adapter._verify_runtime()
+        metadata.write_text(json.dumps({"version": "0.2.0-rc.2"}), encoding="utf-8")
+        adapter._verify_runtime()
         adapter._prepare_home()
         profile = directory / "home" / "profiles" / adapter.settings.profile_name
         patch = (profile / "cordis.patch.yml").read_text(encoding="utf-8")
