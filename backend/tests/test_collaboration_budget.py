@@ -109,7 +109,12 @@ def test_restart_keeps_spent_scenario_and_refuses_before_any_child(permit_dir, m
 
 def test_budget_policy_path_is_explicitly_loaded():
     path = ROOT / "output" / "harness-backend-20261015" / "unused.json"
-    assert load_settings({"WENYAN_COLLABORATION_BUDGET_POLICY_PATH": str(path)}).budget_policy_path == path
+    assert load_settings({
+        "WENYAN_COLLABORATION_ENABLED": "1",
+        "WENYAN_COLLABORATION_TOKEN": "synthetic-test-token-only-123456",
+        "WENYAN_COLLABORATION_DSH_BIN": str(ROOT / "unused-dsh.js"),
+        "WENYAN_COLLABORATION_BUDGET_POLICY_PATH": str(path),
+    }).budget_policy_path == path
 
 
 def test_continuation_followup_only_accepts_the_new_completed_task_history():

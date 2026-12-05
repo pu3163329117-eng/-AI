@@ -52,7 +52,7 @@ def setup(monkeypatch):
     async def error(_request, exc):
         return JSONResponse(status_code=exc.status_code, content={"error": exc.detail})
 
-    client = TestClient(app)
+    client = TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"})
     yield db, client, questions
     client.close()
     db.close()

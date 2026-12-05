@@ -43,7 +43,7 @@ jobs:
           BASE="$(python scripts/sec_eng_diff_guard.py --resolve-base "$EVENT_NAME" "$HEAD_SHA" "$PUSH_BASE" "$PR_BASE" "$EVENT_REF" "$DEFAULT_BRANCH")"
           python scripts/sec_eng_diff_guard.py "$BASE" "$HEAD_SHA"
       - name: Test diff guard
-        run: python -m unittest scripts/test_sec_eng_diff_guard.py
+        run: python -m unittest scripts/test_sec_eng_diff_guard.py scripts/test_package_reviewed_source.py
       - name: Install backend test dependencies
         run: python -m pip install -r backend/requirements-dev.txt
       - name: Install frontend dependencies
@@ -51,6 +51,10 @@ jobs:
         run: npm ci
       - name: Backend synthetic release tests
         run: python scripts/run_release_tests.py
+      - name: Backend product tests on disposable data
+        run: |
+          mkdir -p data
+          python -m pytest backend/tests -q -p no:cacheprovider
       - name: Default frontend tests
         working-directory: frontend
         run: npm test
@@ -63,3 +67,11 @@ jobs:
       - name: Type check and release build
         working-directory: frontend
         run: npm run build:release
+      - name: Package this commit
+        run: python scripts/package_reviewed_source.py "$RUNNER_TEMP/wenyan-source.zip"
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: wenyan-source-${{ github.sha }}
+          path: ${{ runner.temp }}/wenyan-source.zip
+          if-no-files-found: error

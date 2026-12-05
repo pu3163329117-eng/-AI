@@ -1,9 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode, TouchEvent } from 'react'
 import type { AuthSession } from '../auth'
-import { errorMessage } from '../http'
-import { experienceTourApi, tourNeedsAccount, tourSwipeDirection } from '../experienceTour'
-import type { ProductTourState, TourStep } from '../experienceTour'
+import { tourNeedsAccount, tourSwipeDirection } from '../experienceTour'
+import type { TourStep } from '../experienceTour'
 import './productTour.css'
 
 type TourMode = 'first' | 'replay' | 'preview'
@@ -11,7 +10,7 @@ const tourPages = [
   { label: '先知道怎么开始', title: <>读一篇文章，<br />试着说清一个词。</>, description: '这里帮你练习：这个词是什么意思？原文哪里能看出来？先看完这 4 页介绍，不需要现在就答题。' },
   { label: '试着点一个字', title: <>遇到不懂的词，<br />先看看前后文。</>, description: '训练中可以点击字词，查看它所在的句子、段落和文章背景。这些前后文就是“语境”。先在这一页的小例子里试一试。' },
   { label: '题目会带着你走', title: <>先试着回答，<br />再选一处依据。</>, description: '不必一开始就答对。选择词义，再从原文或本句注释中选择依据；自己的理由可以选填，不写也能继续。卡住时可以使用提示。' },
-  { label: '记住一个入口就够了', title: <>先做今日训练，<br />其他功能按需用。</>, description: '首次使用先完善学习资料，再去首页看推荐文章。已有档案就继续使用，不用重新填写。之后每次打开，先从“今日训练”开始。' },
+  { label: '记住一个入口就够了', title: <>先做今日训练，<br />其他功能按需用。</>, description: '首次使用先完善学习资料，再去首页看推荐文章。已有档案就继续使用，不用重新填写。之后每次打开，先点导航里的“今日”。' },
 ]
 
 const contexts = {
@@ -40,14 +39,14 @@ function PageIllustration({ step }: { step: TourStep }) {
     ].map(([title, detail], index) => <li key={title}><span aria-hidden="true">{index + 1}</span><div><strong>{title}</strong><p>{detail}</p></div></li>)}
   </ol>
   if (step === 3) return <div className="tour-next-paths">
-    <div className="tour-primary-path"><span className="tour-section-label">先从这里开始</span><h2>今日训练</h2><p>在首页点击“开始今日关卡”，跟着题目完成一轮练习。</p></div>
+    <div className="tour-primary-path"><span className="tour-section-label">先从这里开始</span><h2>今日训练</h2><p>在首页点击“开始今天的练习”，跟着题目完成一轮练习。</p></div>
     <p className="tour-section-label tour-secondary-label">练过之后，再按需要选择</p>
     <dl>{[['复习', '想把练过的内容再做一次。'], ['专项练习', '想集中练习某一类问题。'], ['能力试测', '想看看当前答题表现和未测到的部分。'], ['学习报告', '想回看训练记录和学习变化。']].map(([name, detail]) => <div key={name}><dt>{name}</dt><dd>{detail}</dd></div>)}</dl>
     <p className="tour-boundary-note">能力试测提供参考结果，不等于正式能力认证。</p>
   </div>
   return <div className="tour-start-path" aria-label="开始使用的三个步骤">
     <h2>看完介绍，接下来这样做</h2>
-    <ol>{[['完善学习资料', '首次填写昵称，选择初中或高中；已有档案无需重填。'], ['查看推荐文章', '首页会展示所选学段的训练文章，先选一篇开始。'], ['开始今日关卡', '先读原文，再选择词义和依据；自己的理由选填。']].map(([title, detail], index) => <li key={title}><span aria-hidden="true">{index + 1}</span><div><strong>{title}</strong><p>{detail}</p></div></li>)}</ol>
+    <ol>{[['完善学习资料', '首次填写昵称，选择初中或高中；已有档案无需重填。'], ['查看推荐文章', '首页会展示所选学段的训练文章，先选一篇开始。'], ['开始今天的练习', '先读原文，再选择词义和依据；自己的理由选填。']].map(([title, detail], index) => <li key={title}><span aria-hidden="true">{index + 1}</span><div><strong>{title}</strong><p>{detail}</p></div></li>)}</ol>
     <p className="tour-start-note">不用先掌握所有术语，跟着一轮训练慢慢熟悉。</p>
   </div>
 }
@@ -127,34 +126,11 @@ export function ProductTourBoundary(props: ProductTourBoundaryProps) {
   return <AccountProductTourBoundary key={`${props.session.mode}:${props.session.user?.id ?? 'local'}`} {...props} />
 }
 
-function AccountProductTourBoundary({ session, children, onLogout }: ProductTourBoundaryProps) {
+function AccountProductTourBoundary({ session, children }: ProductTourBoundaryProps) {
   const account = tourNeedsAccount(session)
-  const [state, setState] = useState<ProductTourState | null>(null)
-  const [loading, setLoading] = useState(account)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [needsRecheck, setNeedsRecheck] = useState(false)
   const [replay, setReplay] = useState(false)
-  const alive = useRef(true)
-  const pendingRead = useRef<AbortController | null>(null)
-  const operation = useRef(false)
   const previousFocus = useRef<HTMLElement | null>(null)
   const previousScroll = useRef({ x: 0, y: 0 })
-  const read = useCallback(async () => {
-    if (!account) return
-    pendingRead.current?.abort()
-    const controller = new AbortController(); pendingRead.current = controller
-    setLoading(true); setError(null)
-    try {
-      const loaded = await experienceTourApi.get(controller.signal)
-      if (!alive.current || controller.signal.aborted) return
-      setState(loaded); setNeedsRecheck(false)
-    } catch (failure) {
-      if (!alive.current || controller.signal.aborted) return
-      setError(`暂时无法读取产品导览进度。${errorMessage(failure)}`)
-    } finally { if (alive.current && !controller.signal.aborted) setLoading(false) }
-  }, [account])
-  useEffect(() => { alive.current = true; void read(); return () => { alive.current = false; pendingRead.current?.abort() } }, [read])
   const closeReplay = () => {
     setReplay(false)
     requestAnimationFrame(() => {
@@ -167,38 +143,7 @@ function AccountProductTourBoundary({ session, children, onLogout }: ProductTour
     previousScroll.current = { x: window.scrollX, y: window.scrollY }
     setReplay(true)
   }
-  const logout = onLogout ? async () => {
-    if (operation.current) return
-    operation.current = true; setSaving(true)
-    try { await onLogout() }
-    catch (failure) { if (alive.current) setError(`退出登录尚未完成。${errorMessage(failure)} 请稍后再试。`) }
-    finally { operation.current = false; if (alive.current) setSaving(false) }
-  } : undefined
-  const save = async (step: TourStep, complete: boolean): Promise<TourStep> => {
-    if (!state || operation.current || needsRecheck) throw new Error('TOUR_NOT_READY')
-    if (!complete && step <= state.step) return step
-    operation.current = true; setSaving(true); setError(null)
-    try {
-      const result = await experienceTourApi.save(step, complete)
-      if (!alive.current) throw new Error('SESSION_CHANGED')
-      if (result.step < step || (complete && !result.completed)) throw new Error('INVALID_RESPONSE')
-      setState(result)
-      return step
-    } catch (failure) {
-      if (alive.current) {
-        setNeedsRecheck(true)
-        setError(`导览进度尚未确认，暂不继续。${errorMessage(failure)} 请先重新读取进度，我们不会自动重复提交。`)
-      }
-      throw failure
-    } finally { if (alive.current) setSaving(false); operation.current = false }
-  }
-  let surface: ReactNode
-  if (account && (!state || loading)) {
-    surface = <main className="tour-loading" aria-busy={loading || saving}><p className="tour-brand">文言<span>·</span>推理</p><h1>{loading ? '正在读取产品导览' : '暂时无法打开产品导览'}</h1><p role={error ? 'alert' : 'status'}>{error ?? '即将开始，不会改动你的学习记录。'}</p>{!loading && <button type="button" className="tour-next" disabled={saving} onClick={() => { void read() }}>重新读取</button>}{logout && <button type="button" className="tour-quiet" disabled={saving} onClick={() => { void logout() }}>退出登录</button>}</main>
-  } else if (account && state && !state.completed) {
-    surface = <ProductTour initialStep={state.step} onAdvance={step => save(step, false)} onComplete={async () => { await save(3, true) }} onLogout={logout} busy={saving} error={error} needsRecheck={needsRecheck} onRecheck={() => { void read() }} />
-  } else {
-    surface = <><div hidden={replay}>{children}</div>{replay && <ProductTour mode={account ? 'replay' : 'preview'} onClose={closeReplay} onComplete={closeReplay} />}</>
-  }
-  return <TourContext.Provider value={{ replayTour }}>{surface}</TourContext.Provider>
+  return <TourContext.Provider value={{ replayTour }}>
+    <div hidden={replay}>{children}</div>{replay && <ProductTour mode={account ? 'replay' : 'preview'} onClose={closeReplay} onComplete={closeReplay} />}
+  </TourContext.Provider>
 }

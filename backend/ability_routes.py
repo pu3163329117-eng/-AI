@@ -20,6 +20,7 @@ Key = Annotated[str | None, Header(alias="Idempotency-Key")]
 class GeneratePlanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     practice_level: Literal["L1", "L2", "L3"] | None = None
+    same_stage_only: bool = False
 
 
 class StartTaskRequest(BaseModel):
@@ -44,7 +45,8 @@ def get_recommendations(profile_id: str, db: Db):
 
 @router.post("/{profile_id}/recommendations")
 def generate_recommendations(profile_id: str, request: GeneratePlanRequest, response: Response, db: Db, idempotency_key: Key = None):
-    result, created = store.generate(db, profile_id, request.practice_level, key_required(idempotency_key))
+    result, created = store.generate(db, profile_id, request.practice_level, key_required(idempotency_key),
+                                     same_stage_only=request.same_stage_only)
     response.status_code = 201 if created else 200
     return result
 

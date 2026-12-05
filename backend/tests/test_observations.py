@@ -27,7 +27,7 @@ def setup():
         LearnerProfile(id="observation-other", display_name="他人隔离测试", school_stage="JUNIOR", total_points=0, completed_levels=0)])
     db.commit()
     main.app.dependency_overrides[get_db] = lambda: db
-    client = TestClient(main.app)  # No context manager/lifespan: never open runtime DB.
+    client = TestClient(main.app, headers={"X-Wenyan-Training-Contract": "guided-v1"})  # No runtime DB.
     yield db, client
     client.close(); main.app.dependency_overrides.pop(get_db, None)
     db.close(); engine.dispose()
@@ -124,7 +124,7 @@ def test_answer_revealing_actions_before_first_are_recorded(setup, kind):
     expected = {"REQUEST_HINT": "HINT", "SELECT_EVIDENCE": "PRESET_EVIDENCE", "REVISIT_VARIABLE": "PRESET_EVIDENCE",
         "SAVE_REASONING": "RULE_CHECK", "RECORD_ASSISTANCE": "WORD_MEANING"}[kind]
     assert first["assistance_status"] == "ASSISTED" and first["assistance_kinds"] == [expected]
-    assert first["reason_review_status"] == "UNREVIEWED"
+    assert first["reason_review_status"] == ("UNREVIEWED" if kind == "SAVE_REASONING" else "NOT_PROVIDED")
     report = get_report(client)
     assert report["totals"]["first_assisted"]["count"] == 1 and report["totals"]["first_no_recorded_assistance"]["count"] == 0
 
@@ -152,6 +152,66 @@ def test_first_wrong_frozen_retry_success_does_not_rewrite_first(setup):
     assert send(client, identifier, state, "SUBMIT_ATTEMPT", {"answer": state["correct_answer"]}).status_code == 409
     sequences = list(db.scalars(select(TrainingEvent.sequence_no).where(TrainingEvent.session_id == identifier).order_by(TrainingEvent.sequence_no)))
     assert sequences == list(range(1, len(sequences) + 1))
+
+
+@pytest.mark.parametrize("reason", ["", "对"])
+def test_guided_first_choice_without_graph_then_optional_reason_preserves_first_in_report(setup, reason):
+    db, client = setup
+    identifier, state = new_session(db)
+    frozen_first = {}
+    for stage in ("CORE", "TRANSFER"):
+        assert state.get("reasoning_graph") is None
+        state = updated(client, identifier, state, "SUBMIT_ATTEMPT", {"answer": state["correct_answer"]})
+        first = deepcopy(state["learning_trace"]["stages"][stage]["first_attempt"])
+        assert first["reason_review_status"] == "NOT_PROVIDED"
+        assert not state["transfer_ready"] and not state["summary_ready"]
+        frozen_first[stage] = first
+        saved_payload = {**reasoning(state), "reason": reason}
+        state = updated(client, identifier, state, "SAVE_REASONING", saved_payload)
+        assert state["reasoning_graph"]["reason_review_status"] == ("UNREVIEWED" if reason else "NOT_PROVIDED")
+        state = updated(client, identifier, state, "SUBMIT_ATTEMPT", {"answer": state["correct_answer"]})
+        assert state["learning_trace"]["stages"][stage]["first_attempt"] == first
+        if stage == "CORE":
+            assert state["transfer_ready"]
+            state = updated(client, identifier, state, "CONTINUE_TO_TRANSFER")
+        else:
+            assert state["summary_ready"]
+    records = get_report(client)["records"]
+    assert len(records) == 2
+    assert all(row["reason_review_status"] == "NOT_PROVIDED" for row in records)
+    for stage in ("CORE", "TRANSFER"):
+        observation = db.scalar(select(StageObservation).where(StageObservation.session_id == identifier, StageObservation.stage == stage))
+        assert observation.payload["reason_review_status"] == "NOT_PROVIDED"
+        source = db.get(TrainingEvent, observation.source_event_id)
+        assert source.payload["reason_review_status"] == "NOT_PROVIDED"
+        assert state["learning_trace"]["stages"][stage]["first_attempt"] == frozen_first[stage]
+    assert client.get(f"/api/v1/training/sessions/{identifier}").json()["session"]["learning_trace"] == state["learning_trace"]
+
+
+def test_previous_first_observation_status_is_not_rewritten_by_new_optional_reason_behavior(setup):
+    db, client = setup
+    identifier, state = new_session(db)
+    state = updated(client, identifier, state, "SUBMIT_ATTEMPT", {"answer": state["correct_answer"]})
+    # Synthetic historical fixture represents the old schema-1 status. No real
+    # events/data are opened, and neither GET nor later commands may migrate it.
+    historical = deepcopy(state)
+    historical["learning_trace"]["stages"]["CORE"]["first_attempt"]["reason_review_status"] = "UNREVIEWED"
+    record = db.get(TrainingSession, identifier)
+    record.snapshot = historical
+    observation = db.scalar(select(StageObservation).where(StageObservation.session_id == identifier))
+    observation.payload = {**observation.payload, "reason_review_status": "UNREVIEWED"}
+    event = db.get(TrainingEvent, observation.source_event_id)
+    event.payload = {**event.payload, "reason_review_status": "UNREVIEWED"}
+    db.commit()
+    original_first = deepcopy(historical["learning_trace"]["stages"]["CORE"]["first_attempt"])
+    original_event = deepcopy(event.payload)
+    assert get_report(client)["records"][0]["reason_review_status"] == "UNREVIEWED"
+    state = updated(client, identifier, historical, "SAVE_REASONING", {**reasoning(historical), "reason": ""})
+    state = updated(client, identifier, state, "SUBMIT_ATTEMPT", {"answer": state["correct_answer"]})
+    assert state["learning_trace"]["stages"]["CORE"]["first_attempt"] == original_first
+    assert get_report(client)["records"][0]["reason_review_status"] == "UNREVIEWED"
+    db.refresh(event); db.refresh(observation)
+    assert event.payload == original_event and observation.payload["reason_review_status"] == "UNREVIEWED"
 
 
 def test_first_choice_and_evidence_coverage_are_distinct(setup):

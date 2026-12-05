@@ -1,0 +1,16 @@
+.training-tier-picker { margin-block: 1rem; min-width: 0; color: #303a32; }
+.training-tier-picker fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.training-tier-picker legend { font-weight: 650; font-size: 1rem; margin-bottom: .6rem; }
+.training-tier-picker legend small { font-weight: 400; display: inline; margin-inline-start: .4rem; }
+.training-tier-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.training-tier-options label { display: flex; align-items: center; gap: .45rem; min-height: 48px; padding: .55rem .65rem; border: 1px solid #c8cbbf; border-radius: .4rem; background: #faf9f3; cursor: pointer; line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+.training-tier-options label.is-selected { border-color: #8e4436; background: #f1eee3; box-shadow: inset 3px 0 #8e4436; }
+.training-tier-options label:focus-within { outline: 2px solid #394f43; outline-offset: 2px; }
+.training-tier-options input { flex: 0 0 auto; margin: 0; accent-color: #8e4436; }
+.training-tier-options b { font-family: inherit; }
+.training-tier-options small { display: block; margin: .1rem 0 0; font-size: .75rem; color: #555b50; }
+.training-tier-picker fieldset:disabled label { cursor: default; opacity: .72; }
+.training-tier-detail { border-inline-start: 2px solid #8e4436; padding-inline-start: .75rem; margin-block: .7rem; overflow-wrap: anywhere; }
+.training-tier-detail p { margin-block: .4rem; font-size: .9375rem; line-height: 1.6; }
+.training-tier-picker .training-tier-boundary { font-size: .8125rem; line-height: 1.6; }
+@media (max-width: 35rem) { .training-tier-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } .training-tier-picker legend small { display: block; margin-inline-start: 0; } }

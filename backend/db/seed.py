@@ -6,6 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import Lesson, LessonContent
+try:
+    from backend.domain.training_content_expansion import EXPANSION_SEEDS
+except ModuleNotFoundError:
+    from domain.training_content_expansion import EXPANSION_SEEDS
 
 
 JUNIOR_CORE = {
@@ -195,6 +199,9 @@ SEEDS = (
         "contents": {"CORE": SENIOR_YI_CORE, "TRANSFER": SENIOR_YI_TRANSFER},
     },
 )
+
+
+SEEDS = (*SEEDS, *EXPANSION_SEEDS)
 
 
 LEGACY_SEED_METADATA = {

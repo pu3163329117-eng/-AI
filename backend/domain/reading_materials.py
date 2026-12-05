@@ -7,6 +7,7 @@ normalisations. The material is source-checked, not certified as teacher-reviewe
 from __future__ import annotations
 
 from typing import Any
+from .reading_materials_expansion import EXPANSION_MATERIALS
 
 
 REFERENCE_MATERIALS: dict[str, dict[str, Any]] = {
@@ -189,3 +190,6 @@ REFERENCE_MATERIALS: dict[str, dict[str, Any]] = {
         ],
     },
 }
+
+# Register independently of whether a course currently uses the material.
+REFERENCE_MATERIALS.update(EXPANSION_MATERIALS)

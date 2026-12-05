@@ -32,7 +32,7 @@ def _command(client: TestClient, session_id: str, version: int, type_: str, payl
 
 
 def test_daily_mission_has_real_zero_state_and_missing_profile_boundary():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         missing = client.get("/api/v1/profiles/missing/daily-mission")
         assert missing.status_code == 404
         assert missing.json()["error"]["code"] == "PROFILE_NOT_FOUND"
@@ -59,7 +59,7 @@ def test_daily_mission_has_real_zero_state_and_missing_profile_boundary():
 
 
 def test_daily_mission_marks_today_complete_from_completed_session_event():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         profile_id = _profile(client)
         created = client.post(
             "/api/v1/training/sessions",

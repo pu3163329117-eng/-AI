@@ -62,11 +62,16 @@ PROFILE_ROUTES = frozenset({
     ('POST', '/api/v1/profiles/{profile_id}/recommendations'),
     ('POST', '/api/v1/profiles/{profile_id}/recommendations/{task_id}/start'),
     ('GET', '/api/v1/profiles/{profile_id}/observations/report'),
+    ('POST', '/api/v1/profiles/{profile_id}/training-rounds'),
+    ('GET', '/api/v1/profiles/{profile_id}/training-rounds/current'),
+    ('GET', '/api/v1/profiles/{profile_id}/training-tiers'),
 })
 TRAINING_ROUTES = frozenset({
     ('GET', '/api/v1/training/sessions/{session_id}'),
     ('POST', '/api/v1/training/sessions/{session_id}/commands'),
     ('GET', '/api/v1/training/sessions/{session_id}/reasoning'),
+    ('GET', '/api/v1/training/sessions/{session_id}/round'),
+    ('GET', '/api/v1/training/rounds/{round_id}'),
 })
 ASSESSMENT_ROUTES = frozenset({
     ('GET', '/api/v1/assessments/{assessment_id}'),
@@ -202,7 +207,17 @@ def _authorize_sync(request: Request, db: Session, route: str, policy: tuple[str
                 deny('RESOURCE_NOT_FOUND', 404)
         return
     if policy in TRAINING_ROUTES:
-        require_training_owner(db, user.id, request.path_params.get('session_id'))
+        if 'round_id' in request.path_params:
+            try:
+                from backend.db.training_round_models import TrainingRound
+            except ModuleNotFoundError:
+                from db.training_round_models import TrainingRound
+            record = db.get(TrainingRound, request.path_params['round_id'])
+            if record is None:
+                deny('RESOURCE_NOT_FOUND', 404)
+            require_owner(db, user.id, record.profile_id)
+        else:
+            require_training_owner(db, user.id, request.path_params.get('session_id'))
         return
     if policy in ASSESSMENT_ROUTES:
         assessment = db.get(AssessmentSession, request.path_params.get('assessment_id'))

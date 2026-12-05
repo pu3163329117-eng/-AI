@@ -1,0 +1,5 @@
+# Install as /etc/systemd/system/UNIT.service.d/ops-onfailure.conf only for:
+# wenyan-beta.service, wenyan-beta-backup.service, wenyan-beta-offsite.service.
+# Never attach to ops-health or ops-failure themselves (avoids recursion).
+[Unit]
+OnFailure=wenyan-beta-ops-failure@%n.service

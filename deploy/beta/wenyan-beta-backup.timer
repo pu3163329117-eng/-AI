@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily verified Wenyan backup
+
+[Timer]
+OnCalendar=*-*-* 03:10:00 UTC
+RandomizedDelaySec=900
+Persistent=true
+Unit=wenyan-beta-backup.service
+
+[Install]
+WantedBy=timers.target

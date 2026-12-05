@@ -21,9 +21,28 @@ def test_migration_registry_is_replay_safe_for_a_legacy_sqlite_database():
     assert {"profile_id", "lesson_id"}.issubset(columns)
     with engine.connect() as connection:
         versions = [row[0] for row in connection.execute(text("SELECT version FROM schema_migrations ORDER BY version"))]
-    assert versions == [1, 2, 3, 4]
+    assert versions == [1, 2, 3, 4, 5]
     engine.dispose()
     database_path.unlink(missing_ok=True)
+
+
+def test_email_migration_preserves_legacy_identities_without_claiming_profiles():
+    engine = create_engine("sqlite://")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE training_sessions (id VARCHAR(36) PRIMARY KEY, state_version INTEGER NOT NULL, snapshot JSON NOT NULL)"))
+        connection.execute(text("CREATE TABLE auth_users (id TEXT PRIMARY KEY, username TEXT UNIQUE, password_hash TEXT, role TEXT)"))
+        connection.execute(text("CREATE TABLE auth_invites (id TEXT PRIMARY KEY, token_hash TEXT UNIQUE, role TEXT)"))
+        connection.execute(text("INSERT INTO auth_users VALUES ('old', 'legacy', 'preserved', 'learner')"))
+        connection.execute(text("INSERT INTO auth_invites VALUES ('old-invite', 'preserved-hash', 'admin')"))
+    apply_migrations(engine)
+    apply_migrations(engine)
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT * FROM auth_users")).all() == [("old", "legacy", "preserved", "learner", None)]
+        assert connection.execute(text("SELECT * FROM auth_invites")).all() == [("old-invite", "preserved-hash", "admin", None)]
+        connection.execute(text("INSERT INTO auth_users VALUES ('second', 'second', 'hash', 'learner', 'a@example.com')"))
+        connection.execute(text("INSERT INTO auth_users VALUES ('third', 'third', 'hash', 'learner', NULL)"))
+    assert any(index["unique"] and index["column_names"] == ["email"] for index in inspect(engine).get_indexes("auth_users"))
+    engine.dispose()
 
 
 def test_legacy_ability_binding_migration_preserves_rows_without_inventing_confirmation():

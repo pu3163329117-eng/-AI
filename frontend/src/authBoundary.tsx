@@ -9,7 +9,7 @@ async function sessionRequest(path = '/session', payload?: object, signal?: Abor
   if (!validAuthSession(value)) throw new RequestError('INVALID_RESPONSE')
   return value
 }
-function clearBrowserState() { try { clearPrivateBrowserState(localStorage, sessionStorage) } catch { /* Server identity, not storage, controls access. */ } }
+function clearBrowserState(keepGuideProfile?: string | null) { try { clearPrivateBrowserState(localStorage, sessionStorage, keepGuideProfile) } catch { /* Server identity, not storage, controls access. */ } }
 function uncertainAuthResult(error: unknown) {
   return error instanceof RequestError && (error.status >= 500 || ['NETWORK_ERROR', 'REQUEST_TIMEOUT', 'INVALID_RESPONSE'].includes(error.message))
 }
@@ -62,7 +62,7 @@ export function AuthBoundary({ children, fallbackFooter }: { children: (session:
     const changed = !old || old.mode !== next.mode || old.authenticated !== next.authenticated || old.user?.id !== next.user?.id || old.csrf_token !== next.csrf_token
     if (changed) {
       configureAuthTransport(next.csrf_token)
-      if (next.mode === 'invite') clearBrowserState()
+      if (next.mode === 'invite') clearBrowserState(next.authenticated ? next.profile_id : null)
       if (old) setIdentityEpoch(value => value + 1)
     }
     current.current = next; setSession(next); setError(null); setLoading(false)

@@ -16,7 +16,7 @@ def create_profile(client: TestClient, stage: str = "JUNIOR") -> str:
 
 
 def test_training_happy_path_and_idempotency():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         created = client.post("/api/v1/training/sessions", json={"profile_id": create_profile(client)})
         assert created.status_code == 201
         session_id = created.json()["session_id"]
@@ -35,7 +35,7 @@ def test_training_happy_path_and_idempotency():
 
 
 def test_version_conflict():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         session_id = client.post("/api/v1/training/sessions", json={"profile_id": create_profile(client, "SENIOR")}).json()["session_id"]
         result = client.post(
             f"/api/v1/training/sessions/{session_id}/commands",
@@ -47,7 +47,7 @@ def test_version_conflict():
 
 
 def test_transfer_challenge_and_dual_track_summary():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         profile_id = create_profile(client)
         session_id = client.post("/api/v1/training/sessions", json={"profile_id": profile_id}).json()["session_id"]
 

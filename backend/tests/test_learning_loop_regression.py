@@ -35,7 +35,7 @@ def _command(client: TestClient, session_id: str, state_version: int, command_ty
 
 def test_junior_catalogue_to_completion_creates_reviewable_learning_record():
     """Exercise the learner-facing MVP path instead of isolated API responses."""
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         profile_id = _create_profile(client)
         catalogue = client.get("/api/v1/lessons", params={"school_stage": "JUNIOR"})
         assert catalogue.status_code == 200
@@ -132,7 +132,7 @@ def test_junior_catalogue_to_completion_creates_reviewable_learning_record():
 
 def test_started_session_keeps_a_content_snapshot_when_editorial_content_changes():
     """Editing a lesson must affect later sessions only, never a learner already in progress."""
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         profile_id = _create_profile(client)
         created = client.post(
             "/api/v1/training/sessions",

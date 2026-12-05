@@ -7,7 +7,7 @@ import { TrainingReaderDialog } from './TrainingReaderDialog'
 import { jumpTo } from '../navigation'
 import { restoredAnswer } from '../reasoning'
 import { trainingDraftIsDirty } from '../trainingDraft'
-import { guidedFirstJudgment, initialUnifiedTrainingStep } from '../guidedTraining'
+import { guidedFirstJudgment, initialUnifiedTrainingStep, judgmentFeedback, needsWordCorrection } from '../guidedTraining'
 import { runGuidedSubmission, type GuidedSubmissionStep, type VerifiedGuidedFeedback } from '../guidedSubmission'
 import { basisMatchesGraph, type AnnotationBasisSelection, type ContextBasisSelection } from '../evidenceBasis'
 import type { TrainingCommandOutcome } from '../trainingCommandOutcome'
@@ -20,11 +20,13 @@ export type GuidedTrainingProps = {
   onCommand: (type: CommandType, payload?: Record<string, unknown>, expectedVersion?: number) => Promise<TrainingCommandOutcome>
   onReturnHome: () => void; onDirtyChange: (dirty: boolean) => void
   renderSummary: (summary: NonNullable<TrainingSession['summary']>) => ReactNode
+  progressLabel?: string
+  isFinalQuestion?: boolean
 }
 
 export function GuidedTrainingPage(props: GuidedTrainingProps) { return <GuidedTrainingBody key={props.sessionId} {...props} /> }
 
-function GuidedTrainingBody({ sessionId, session, busy, pendingCommand, error, recoveryNeeded, onRecover, onCommand, onReturnHome, onDirtyChange, renderSummary }: GuidedTrainingProps) {
+function GuidedTrainingBody({ sessionId, session, busy, pendingCommand, error, recoveryNeeded, onRecover, onCommand, onReturnHome, onDirtyChange, renderSummary, progressLabel, isFinalQuestion }: GuidedTrainingProps) {
   const [answer, setAnswer] = useState<string | null>(restoredAnswer(session))
   const [step, setStep] = useState<'CHOOSE' | 'BASIS'>(() => initialUnifiedTrainingStep(session))
   const [readerOpen, setReaderOpen] = useState(false)
@@ -38,7 +40,8 @@ function GuidedTrainingBody({ sessionId, session, busy, pendingCommand, error, r
   // Only a definite newer receipt/read can release a locally unconfirmed command.
   const [unknownVersion, setUnknownVersion] = useState<number | null>(null)
   const inFlight = useRef(false)
-  const locked = busy || recoveryNeeded || submitting || unknownVersion !== null && session.state_version <= unknownVersion
+  const closedError = error === 'SESSION_COMPLETED' || error === 'ROUND_CLOSED'
+  const locked = busy || recoveryNeeded || submitting || closedError || unknownVersion !== null && session.state_version <= unknownVersion
   const lastStage = useRef({ stage: session.stage, completed: session.completed })
   const live = useRef({ sessionId, stage: session.stage, version: session.state_version, locked, mounted: true })
   live.current.sessionId = sessionId; live.current.stage = session.stage; live.current.version = session.state_version; live.current.locked = locked
@@ -103,8 +106,9 @@ function GuidedTrainingBody({ sessionId, session, busy, pendingCommand, error, r
       if (!live.current.mounted || live.current.sessionId !== origin.sessionId || live.current.stage !== origin.stage) return
       if (outcome.status === 'confirmed' && outcome.session.stage === origin.stage && outcome.session.state_version > origin.version
         && live.current.version <= outcome.session.state_version && !guidedFirstJudgment(outcome.session)) {
-        setStep('BASIS'); setReaderOpen(false)
-        requestAnimationFrame(() => jumpTo('reasoning-title'))
+        const wrongWord = needsWordCorrection(outcome.session)
+        setStep(wrongWord ? 'CHOOSE' : 'BASIS'); setReaderOpen(false)
+        requestAnimationFrame(() => jumpTo(wrongWord ? 'question-title' : 'reasoning-title'))
       } else if (outcome.status === 'unknown') { setUnknownVersion(origin.version); setSubmissionMessage('首次判断的结果尚未确认，请先核对，不会自动再次提交。') }
     } catch {
       if (live.current.mounted && live.current.sessionId === origin.sessionId && live.current.stage === origin.stage) { setUnknownVersion(origin.version); setSubmissionMessage('首次判断的结果尚未确认。请刷新读取进度，勿重复提交。') }
@@ -130,8 +134,11 @@ function GuidedTrainingBody({ sessionId, session, busy, pendingCommand, error, r
       })
       if (!live.current.mounted || live.current.sessionId !== origin.sessionId || live.current.stage !== origin.stage) return
       if (result.status === 'unknown') setUnknownVersion(result.session.state_version)
-      if (result.status === 'needs_revision') setSubmissionMessage('本题暂未通过，请查看反馈，调整词义或依据后再提交。')
-      else if (result.status !== 'confirmed' && result.status !== 'stale') setSubmissionMessage(
+      if (result.status === 'needs_revision') {
+        const wrongWord = needsWordCorrection(result.session)
+        if (wrongWord) setStep('CHOOSE')
+        requestAnimationFrame(() => jumpTo(wrongWord ? 'question-title' : 'reasoning-title'))
+      } else if (result.status !== 'confirmed' && result.status !== 'stale') setSubmissionMessage(
         result.stoppedAt === 'CONTINUE_TO_TRANSFER' || result.stoppedAt === 'COMPLETE_SESSION'
           ? '本题已核验，下一步尚未确认。已保存记录保留，不会重新保存或重复核验。'
           : result.stoppedAt === 'SUBMIT_ATTEMPT' ? '依据已保存，判断核验尚未完成。草稿和已保存记录都会保留。'
@@ -154,22 +161,25 @@ function GuidedTrainingBody({ sessionId, session, busy, pendingCommand, error, r
 
   return <main className="training-page inkroom-training guided-training">
     <div className="training-shell"><section className="lesson guided-task-card" aria-labelledby={session.completed ? 'summary-title' : 'guided-task-title'}>
-      <div className="lesson-meta"><span>{session.source}</span><span>{session.stage === 'CORE' ? '原文推理 · 1 / 2' : '陌生文迁移 · 2 / 2'}</span></div>
+      <div className="lesson-meta"><span>{session.source}</span><span>{progressLabel ?? (session.stage === 'CORE' ? '原文推理 · 1 / 2' : '陌生文迁移 · 2 / 2')}</span></div>
       {session.completed && session.summary ? renderSummary(session.summary) : <>
         <header className="guided-task-heading"><h1 id="guided-task-title" tabIndex={-1}>{step === 'CHOOSE' ? '读原句，选词义。' : ready ? '本题已核验。' : '选依据，再继续。'}</h1>
           <button type="button" className="text-button guided-reader-trigger" disabled={locked} onClick={openReader}>读全文与五层语境</button></header>
         <section className="guided-screen training-task" id="training-question" tabIndex={-1} hidden={step !== 'CHOOSE'} data-step="CHOOSE">
           <p className="passage">{beforeVariable}{variableIndex >= 0 && <span>{session.variable}</span>}{afterVariable}</p>
-          <h2 id="question-title">{session.question}</h2><div className="choice-list" role="radiogroup" aria-label="选择词义">{session.choices.map(choice => <label key={choice} className={`choice-option${answer === choice ? ' selected' : ''}`}><input type="radio" name={`answer-${sessionId}-${session.stage}`} value={choice} checked={answer === choice} disabled={locked || ready} onChange={() => { if (currentIntent() && !ready) setAnswer(choice) }} /><span>{choice}</span></label>)}</div>
+          <h2 id="question-title" tabIndex={-1}>{session.question}</h2><div className="choice-list" role="radiogroup" aria-label="选择词义">{session.choices.map(choice => <label key={choice} className={`choice-option${answer === choice ? ' selected' : ''}`}><input type="radio" name={`answer-${sessionId}-${session.stage}`} value={choice} checked={answer === choice} disabled={locked || ready} onChange={() => { if (currentIntent() && !ready) setAnswer(choice) }} /><span>{choice}</span></label>)}</div>
           <p className="knowledge-note">{firstJudgment ? '先确认你的首次判断，再找依据。查解释会如实记录辅助；换选项不会自动提交。' : stageTrace ? '首次判断已记录，调整当前选择不会改写首次记录。' : '旧训练首答未知，保持原记录，不补造历史。'}</p>
           <div className="guided-task-primary"><button type="button" className="button button-primary submit" disabled={locked || !answer || ready} onClick={firstJudgment ? confirmFirst : () => go('BASIS')}>{submitting ? pendingLabel : firstJudgment ? '确认词义，找依据' : '保留选择，回到依据'}</button></div>
         </section>
         <section className="guided-screen" hidden={step !== 'BASIS'} data-step="BASIS">
           <p>当前词义：<strong>{answer ?? '尚未选择'}</strong>{!ready && <button type="button" className="text-button" disabled={locked} onClick={() => go('CHOOSE')}>修改选择</button>}</p>
-          <ReasoningEditor key={`${sessionId}:${session.stage}`} sessionId={sessionId} session={session} answer={answer} busy={locked || firstJudgment} onCommand={auxiliary} onDirtyChange={reportReasoningDirty} annotationSelection={annotationSelection} contextBasisSelection={contextBasisSelection} onRequestContext={openReader} onSubmitDraft={submitAndContinue} submissionLabel={submitting ? pendingLabel : '提交本题并继续'} submissionHint={submitting ? pendingLabel : undefined} />
+          <ReasoningEditor key={`${sessionId}:${session.stage}`} sessionId={sessionId} session={session} answer={answer} busy={locked || firstJudgment} onCommand={auxiliary} onDirtyChange={reportReasoningDirty} annotationSelection={annotationSelection} contextBasisSelection={contextBasisSelection} onRequestContext={openReader} onSubmitDraft={submitAndContinue} submissionLabel={submitting ? pendingLabel : isFinalQuestion ? '完成并看结果' : '保存并继续'} submissionHint={submitting ? pendingLabel : undefined} />
           {ready && <div className="guided-task-primary"><button type="button" className="button button-primary" disabled={locked || reasoningDirty} onClick={() => submitAndContinue({ conclusion: answer })}>{submitting ? pendingLabel : session.transfer_ready ? '本题已核验，继续下一题' : '本题已核验，查看总结'}</button></div>}
         </section>
-        <div id="training-feedback" tabIndex={-1} className={`feedback ${ready ? 'success' : ''}`} aria-live="polite"><h2 className="training-feedback-label">{locked ? '操作状态' : error ? '操作未完成' : '判断反馈'}</h2><p>{submitting || busy ? pendingLabel : error ? `${recoveryNeeded ? '操作结果未确认' : '操作未完成'}：${error}` : session.feedback}</p>{submissionMessage && <p role="status">{submissionMessage}</p>}</div>
+        <div id="training-feedback" tabIndex={-1} className={`feedback ${ready ? 'success' : ''}`} aria-live="polite"><h2 className="training-feedback-label">{locked ? '操作状态' : error ? '操作未完成' : '判断反馈'}</h2>
+          {closedError ? <><p>这次练习已经结束。（{error}）</p><button type="button" className="button button-primary" onClick={onReturnHome}>返回今日学习</button></>
+            : <><p>{submitting || busy ? pendingLabel : error ? `${recoveryNeeded ? '操作结果未确认' : '操作未完成'}：${error}` : judgmentFeedback(session, answer)}</p>{submissionMessage && <p role="status">{submissionMessage}</p>}</>}
+        </div>
         {recoveryNeeded && <div className="command-recovery" role="alert"><h3 id="command-recovery-title" tabIndex={-1}>刚才操作的结果尚未确认。</h3><p>先核对原请求，避免重复记录。已成功的步骤不会从头重做；刷新只读取进度，不自动提交。</p><button type="button" className="button button-secondary" disabled={busy || submitting} onClick={onRecover}>{busy ? '正在核对…' : '核对并重试刚才操作'}</button></div>}
         {unknownVersion !== null && !recoveryNeeded && session.state_version <= unknownVersion && <p role="alert">结果尚未确认，请刷新读取服务器进度。本页不会自动重发或继续下一题。</p>}
         <TrainingReaderDialog open={readerOpen} onClose={closeReader} identity={`${sessionId}:${session.stage}`} busy={locked}>

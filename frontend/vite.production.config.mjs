@@ -6,7 +6,7 @@ export default defineConfig({
   define: {
     'import.meta.env.VITE_API_ROOT': JSON.stringify(''),
     'import.meta.env.VITE_BETA_SUPPORT_EMAIL': JSON.stringify('pu3163329117@gmail.com'),
-    'import.meta.env.VITE_BUILD_VERSION': JSON.stringify('source-sync-20261101-r3'),
+    'import.meta.env.VITE_BUILD_VERSION': JSON.stringify('delivery-20261205'),
   },
   build: { outDir: 'dist', emptyOutDir: false, sourcemap: false, assetsInlineLimit: 100000 },
 })

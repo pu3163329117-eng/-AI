@@ -1,0 +1,71 @@
+{
+  "format": "wenyan-external-monitor-contract-v1",
+  "status": "configuration_target_not_activation_proof",
+  "provider": "UptimeRobot",
+  "plan": "Free",
+  "monthly_price": 0,
+  "currency": "EUR",
+  "monitor": {
+    "friendly_name": "Keyword on beta.example.invalid/api/health",
+    "type": "Keyword",
+    "url": "https://beta.example.invalid/api/health",
+    "method": "GET",
+    "interval_seconds": 300,
+    "request_timeout_seconds": 30,
+    "keyword": "wenyan-api",
+    "keyword_must_exist": true,
+    "case_sensitive": true,
+    "follow_redirects": false,
+    "custom_authentication": false,
+    "custom_headers": false,
+    "cookies": false
+  },
+  "notifications": {
+    "channel": "Email",
+    "recipient_source": "owner_confirmed_private_account",
+    "events": ["Down", "Up"],
+    "must_be_active_and_attached_to_monitor": true,
+    "recurring_notifications": false,
+    "sms_or_voice_or_paid_integrations": false,
+    "uses_application_resend_quota": false
+  },
+  "confirmation_policy": {
+    "provider_managed": true,
+    "connection_retries_up_to": 3,
+    "connection_retry_spacing_seconds": 20,
+    "http_or_keyword_retries_up_to": 3,
+    "http_or_keyword_retry_spacing_seconds": 10,
+    "ssl_certificate_error_may_be_immediate": true,
+    "multi_region_quorum": false,
+    "extended_outage_may_back_off": true,
+    "five_minute_interval_is_not_detection_or_delivery_sla": true
+  },
+  "acceptance": {
+    "all_required": [
+      "owner_confirmed_terms_and_account_activation",
+      "monitor_exists_active_with_expected_url_and_plan",
+      "keyword_get_and_interval_verified_in_dashboard",
+      "first_healthy_external_check_recorded",
+      "active_email_contact_bound_with_down_and_up_events",
+      "provider_test_notification_sent",
+      "owner_confirms_receipt_or_provider_delivered_status_recorded"
+    ],
+    "safe_failure_test": "Use provider test notification or separate synthetic monitor; never stop production, block ports, change live DNS or force unhealthy application responses.",
+    "submission_http_200_does_not_prove_activation": true,
+    "public_status_page_required": false
+  },
+  "scope": {
+    "covers": ["public_dns_resolution", "public_tls_connection", "https_application_route", "keyword_presence"],
+    "does_not_prove": ["database_integrity", "login_email_delivery", "authenticated_student_journey", "mainland_mobile_carrier_access", "backup_restore", "notification_received_without_evidence"]
+  },
+  "official_sources_checked_on": "2026-10-18",
+  "official_sources": [
+    "https://help.uptimerobot.com/en/articles/11604710-who-should-use-uptimerobot-s-free-plan",
+    "https://uptimerobot.com/terms/",
+    "https://uptimerobot.com/quick-monitor-setup/",
+    "https://help.uptimerobot.com/en/articles/11358466-how-to-debug-a-monitor-showing-as-down-in-uptimerobot",
+    "https://help.uptimerobot.com/en/articles/11360876-what-is-a-monitoring-interval-in-uptimerobot",
+    "https://help.uptimerobot.com/en/articles/11360978-understanding-notification-channels-in-uptimerobot",
+    "https://help.uptimerobot.com/en/articles/11361289-recurring-postponed-notifications-in-uptimerobot"
+  ]
+}

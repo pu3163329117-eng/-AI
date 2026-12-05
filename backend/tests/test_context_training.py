@@ -132,7 +132,7 @@ def _events(session_id: str) -> list[tuple[str, dict]]:
 
 
 def test_context_command_is_persisted_replay_safe_and_preserves_validated_answer():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         started = _start(client)
         session_id, snapshot = started["session_id"], started["session"]
         snapshot = _send(client, session_id, snapshot, "SELECT_EVIDENCE").json()["session"]
@@ -194,7 +194,7 @@ def test_editorial_context_changes_only_apply_to_new_sessions():
     core = {key: value for key, value in authored.items() if key not in ("transfer", "summary")}
     content = verified_content({"CORE": core, "TRANSFER": authored["transfer"]})
     marker = uuid4().hex[:10]
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         created = client.post("/api/v1/admin/lessons", json={
             "slug": f"context-freeze-{marker}", "school_stage": "JUNIOR", "title": "全文语境验收",
             "source": core["source"], "difficulty": "基础", "estimated_minutes": 5, "summary": "全文点读验证。",
@@ -252,7 +252,7 @@ def _editorial_payload(reading: dict) -> dict:
     {"paragraphs": ["甲从乙学。"], "terms": "甲从乙"},
 ])
 def test_editorial_rejects_malformed_reading_data_before_publication(malformed: dict):
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         payload = _editorial_payload(malformed)
         response = client.post("/api/v1/admin/lessons", json=payload)
         assert response.status_code == 422, response.json()
@@ -269,7 +269,7 @@ def test_complete_editorial_reading_metadata_is_published_frozen_and_keeps_offse
         "text_version": "校订版本 2026-10", "source_url": "https://example.com/reading-source",
         "terms": ["从师", "善者"],
     }
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         response = client.post("/api/v1/admin/lessons", json=_editorial_payload(reading))
         assert response.status_code == 201, response.json()
         lesson_id = response.json()["lesson"]["id"]
@@ -296,7 +296,7 @@ def test_complete_editorial_reading_metadata_is_published_frozen_and_keeps_offse
 
 
 def test_yueyang_new_sessions_expose_the_complete_six_paragraph_work():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         context = _start(client, "lesson-junior-qu-01")["session"]["reading_context"]
     assert context["extent"] == "FULL"
     assert len(context["paragraphs"]) == 6

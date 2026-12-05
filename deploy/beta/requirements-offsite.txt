@@ -1,0 +1,4 @@
+# Official distribution: https://pypi.org/project/cos-python-sdk-v5/1.9.44/
+# Official SDK guide: https://www.tencentcloud.com/document/product/436/12269
+# Optional operational dependency only; keep out of the web worker unless needed.
+cos-python-sdk-v5==1.9.44

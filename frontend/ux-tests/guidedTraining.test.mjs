@@ -104,7 +104,7 @@ test('explicit basis CTA sequences SAVE SUBMIT CONTINUE with new versions and no
     const responses = [saved, submitted, transfer]
     ui.props.onCommand = async (...args) => { ui.calls.push(['command', ...args]); const session = responses.shift(); ui.flush({ session }); return { status: 'confirmed', session } }
     let tree = ui.flush(); const editor = ui.component(tree, 'ReasoningEditor')
-    assert.equal(editor.props.submissionLabel, '提交本题并继续')
+    assert.equal(editor.props.submissionLabel, '保存并继续')
     const pending = editor.props.onSubmitDraft(payload); editor.props.onSubmitDraft(payload); await pending
     tree = ui.flush(); assert.deepEqual(screen(tree), ['CHOOSE'])
     assert.deepEqual(ui.calls.filter(c => c[0] === 'command').map(c => [c[1], c[3]]), [['SAVE_REASONING', 1], ['SUBMIT_ATTEMPT', 2], ['CONTINUE_TO_TRANSFER', 3]])

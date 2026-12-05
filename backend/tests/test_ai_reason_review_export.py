@@ -40,7 +40,7 @@ def export_context(monkeypatch):
     db = Session(engine)
     previous = dict(app.dependency_overrides)
     app.dependency_overrides[get_db] = lambda: db
-    client = TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000))
+    client = TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000))
     try:
         yield client, db
     finally:
@@ -210,7 +210,8 @@ def test_export_is_deterministic_except_timestamp_and_does_not_write_any_table(e
 
 
 def test_export_uses_one_note_select_and_no_autoflush(export_context):
-    client, db = export_context
+    from backend.db.ai_reason_review_export import export_response
+    _, db = export_context
     pending = add_record(db, build_cases()[0])
     statements = []
 
@@ -219,7 +220,10 @@ def test_export_uses_one_note_select_and_no_autoflush(export_context):
 
     event.listen(db.bind, "before_cursor_execute", observe)
     try:
-        data = export(client)
+        # The global request guard rolls back its shared request session before
+        # the handler. Exercise the export itself with a pending object so this
+        # test measures its no-autoflush contract rather than that guard.
+        data = json.loads(export_response(db).body)
     finally:
         event.remove(db.bind, "before_cursor_execute", observe)
     assert data["queue"]["notes_total"] == 0
@@ -263,7 +267,7 @@ def test_export_rejects_nonloopback_host_or_client_before_db(base_url, peer):
 
     app.dependency_overrides[get_db] = forbidden_db
     try:
-        with TestClient(app, base_url=base_url, client=(peer, 50000)) as client:
+        with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}, base_url=base_url, client=(peer, 50000)) as client:
             assert client.get(ROOT + "/export").status_code == 403
     finally:
         app.dependency_overrides.clear()

@@ -14,6 +14,7 @@ from .knowledge_annotations_boat import ANNOTATIONS as BOAT
 from .knowledge_annotations_ma import ANNOTATIONS as MA
 from .knowledge_annotations_pavilion import ANNOTATIONS as PAVILION
 from .knowledge_annotations_xunzi import ANNOTATIONS as XUNZI
+from .knowledge_annotations_expansion import ANNOTATIONS as EXPANSION
 from .knowledge import locate_annotation
 from .reading_context import reading_context_for
 from unicodedata import category
@@ -51,3 +52,4 @@ add_uncovered(BOAT)
 add_uncovered(MA)
 add_uncovered(PAVILION)
 add_uncovered(XUNZI)
+add_uncovered(EXPANSION)

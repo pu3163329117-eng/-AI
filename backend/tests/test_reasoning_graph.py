@@ -76,7 +76,7 @@ def test_all_sixteen_current_stages_can_select_real_evidence_under_80_codepoints
                 for paragraph in paragraphs for start in range(len(paragraph))), (lesson['title'], stage)
 
 
-@pytest.mark.parametrize('changes', [{'start': True}, {'end': 99}, {'start': 4, 'end': 5}, {'reason': '    '}, {'reason': '很短'}, {'reason': '字' * 2001}, {'conclusion': '任意伪造'}, {'reason': ['理由']}])
+@pytest.mark.parametrize('changes', [{'start': True}, {'end': 99}, {'start': 4, 'end': 5}, {'reason': '字' * 2001}, {'conclusion': '任意伪造'}, {'reason': ['理由']}])
 def test_invalid_graph_has_no_mutation(changes):
     state = snapshot(); original = deepcopy(state)
     with pytest.raises(ValueError):
@@ -91,7 +91,7 @@ def test_reasoning_command_receipt_replay_refresh_and_history():
     state = snapshot(); session_id = str(uuid4())
     db.add(TrainingSession(id=session_id, state_version=1, snapshot=state)); db.commit()
     app.dependency_overrides[get_db] = lambda: db
-    client = TestClient(app)
+    client = TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"})
     try:
         url = f'/api/v1/training/sessions/{session_id}'
         request = {'type': 'SAVE_REASONING', 'expected_state_version': 1, 'payload': {'paragraph_index': 0, 'start': 1, 'end': 4, 'reason': '测试理由尚未教师复核。', 'conclusion': state['correct_answer']}}

@@ -23,8 +23,9 @@ export const learningPathApi = {
     return data.ability
   },
   recommendations: (profileId: string, signal?: AbortSignal) => readPlan(profileId, { signal }),
-  async generate(profileId: string, practiceLevel: AbilityLevel | null, key: string) {
-    const plan = await readPlan(profileId, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify({ practice_level: practiceLevel }) })
+  async generate(profileId: string, practiceLevel: AbilityLevel | null, key: string, sameStageOnly = false) {
+    const body = sameStageOnly ? { practice_level: practiceLevel, same_stage_only: true } : { practice_level: practiceLevel }
+    const plan = await readPlan(profileId, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) })
     if (!plan) throw new RequestError('INVALID_RESPONSE', 200)
     return plan
   },

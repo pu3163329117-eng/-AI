@@ -1,0 +1,26 @@
+[Unit]
+Description=Check private beta health, backup freshness, disk and email budget
+After=network-online.target wenyan-beta.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=wenyan
+Group=wenyan
+WorkingDirectory=/opt/wenyan/app
+EnvironmentFile=/etc/wenyan/beta.env
+EnvironmentFile=-/etc/wenyan/ops-health.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/wenyan/venv/bin/python -m backend.scripts.beta_ops_health
+UMask=0077
+TimeoutStartSec=90
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/wenyan /var/backups/wenyan
+ReadWritePaths=/var/lib/wenyan-ops
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

@@ -8,6 +8,7 @@ import { validateResponse } from './contracts'
 import { executeTrainingCommand, type TrainingCommandIntent, type TrainingCommandOutcome } from './trainingCommandOutcome'
 import { AuthBoundary } from './authBoundary'
 import { canManage, canManageSupport, validAuthSession, type AuthSession } from './auth'
+import { LearnerDashboard } from './components/LearnerDashboard'
 import { ReviewRecallBoard } from './components/ReviewRecallBoard'
 import { RenderBoundary } from './components/RenderBoundary'
 import { AppHeader } from './components/AppHeader'
@@ -17,6 +18,10 @@ import { ContextReader } from './components/ContextReader'
 import { EditorialSources } from './components/EditorialSources'
 import { AdminWorkbench } from './components/KnowledgeWorkbench'
 import { SupportInbox } from './components/SupportInbox'
+import { ReadingLibrary } from './components/ReadingLibrary'
+import { WeakVocabularyReport } from './components/WeakVocabularyReport'
+import './workbenchHeader.css'
+import { RoundTrainingPage } from './components/RoundTrainingPage'
 import { ReasoningEditor, ReasoningHistory } from './components/ReasoningEditor'
 import { ReasonFeedback } from './components/ReasonFeedback'
 import { AssessmentPage } from './components/AssessmentPage'
@@ -24,6 +29,7 @@ import { CourseAbilityWorkbench } from './components/CourseAbilityWorkbench'
 import { AssessmentQuestionWorkbench } from './components/AssessmentQuestionWorkbench'
 import { AIReasonReviewWorkbench } from './components/AIReasonReviewWorkbench'
 import { AbilityProfilePanel } from './components/AbilityProfilePanel'
+import { FirstReadingGate, FirstReadingReceipt } from './components/FirstReadingGate'
 import { ReadingHomePage } from './components/ReadingHomePage'
 import { InkScene } from './motion/InkScene'
 import { InkMotionControl, useInkMotion } from './motion/useInkMotion'
@@ -36,6 +42,7 @@ import { useConfirmationDialog } from './components/ConfirmationDialog'
 import { shouldLeaveOnboarding } from './betaSupport'
 import { restoredAnswer } from './reasoning'
 import { jumpTo, optionIndex, pageLabels, readRoute, type Page } from './navigation'
+import { learnerTab, type LearnerTab } from './learnerNavigation'
 import { usePageRoute, type ExitRisk } from './usePageRoute'
 import './polish.css'
 import './functionalPages.css'
@@ -75,28 +82,6 @@ function OnboardingPage({ busy, locked, draft, error, onCreate, inviteMode = fal
         <button className="button button-primary" disabled={!name.trim() || busy || locked}>{locked ? '等待核对创建结果' : busy ? '正在建立档案…' : '保存资料，查看推荐文章'} <span aria-hidden="true">→</span></button>
         {error && <p className="request-error" role="alert">无法建立档案：{error}</p>}
       </form>
-    </main>
-  )
-}
-
-function ProfilePage({ profile, onStart, onReplayTour, onNavigate, adminAllowed, adminLabel }: { profile: LearnerProfile; onStart: () => void; onReplayTour: () => void; onNavigate: (page: Page) => void; adminAllowed: boolean; adminLabel?: '教研工作台' | '用户反馈' }) {
-  const stage = profile.school_stage === 'JUNIOR' ? '初中' : '高中'
-  const title = profile.total_points >= 60 ? '行读者' : profile.total_points >= 20 ? '见习推理者' : '初入文境'
-  return (
-    <main className="profile-page">
-      <header className="waterink-page-heading">
-      <p className="eyebrow">我的学习档案</p>
-      <h1>{profile.display_name}，<br />继续把依据说清楚。</h1>
-      <p className="intro">当前分级：{stage}。已确认的学习记录保存在你的学习档案中。</p>
-      </header>
-      <section className="profile-stats" aria-label="学习进度">
-        <article><span>当前身份</span><strong>{title}</strong></article>
-        <article><span>完成关卡</span><strong>{profile.completed_levels}</strong></article>
-        <article><span>累计知行</span><strong>{profile.total_points}</strong></article>
-      </section>
-      <div className="profile-actions"><button className="button button-primary" onClick={onStart}>选择文章，继续训练 <span aria-hidden="true">→</span></button>
-      <button className="button button-secondary" onClick={onReplayTour}>重新了解产品功能</button></div>
-      <WaterinkProfileLinks onNavigate={onNavigate} adminAllowed={adminAllowed} adminLabel={adminLabel} />
     </main>
   )
 }
@@ -145,7 +130,7 @@ function LearningReportPage({
     return <section className="learning-report-page report-state" role="alert"><p className="eyebrow">学习进度</p><h2>报告暂时<br />还没准备好。</h2><p className="intro">{errorMessage(error)} 已确认的记录仍保留，可以重新读取。</p><button className="button button-primary" onClick={onRetry}>重新读取 <span aria-hidden="true">→</span></button></section>
   }
   if (!summary || (summary.completed_sessions === 0 && summary.completed_lessons === 0 && summary.total_points === 0)) {
-    return <section className="learning-report-page report-state"><p className="eyebrow">学习进度</p><h2>先完成一关，<br />再看见你的路径。</h2><p className="intro">每次完成训练后，这里会记录知行、连续学习天数，以及下一步值得回看的推理能力。</p><button className="button button-primary" onClick={onStart}>去首页选择第一关 <span aria-hidden="true">→</span></button></section>
+    return <section className="learning-report-page report-state"><p className="eyebrow">学习进度</p><h2>先完成一关，<br />再看见你的路径。</h2><p className="intro">每次完成训练后，这里会记录学习积分、连续学习天数，以及下一步值得回看的推理能力。</p><button className="button button-primary" onClick={onStart}>去首页选择第一关 <span aria-hidden="true">→</span></button></section>
   }
 
   return (
@@ -156,7 +141,7 @@ function LearningReportPage({
       </header>
 
       <section className="report-totals" aria-label="学习总览">
-        <article><span>累计知行</span><strong>{summary.total_points}</strong><small>来自完成训练</small></article>
+        <article><span>学习积分</span><strong>{summary.total_points}</strong><small>来自完成训练</small></article>
         <article><span>完成关卡</span><strong>{summary.completed_lessons}</strong><small>已经走完的课程</small></article>
         <article><span>完成训练</span><strong>{summary.completed_sessions}</strong><small>包含重复复习</small></article>
       </section>
@@ -178,8 +163,8 @@ function LearningReportPage({
 
         <section className="report-section report-activity" aria-labelledby="activity-title">
           <div className="report-section-heading"><div><p className="eyebrow">最近 7 天</p><h2 id="activity-title">训练足迹</h2></div></div>
-          {summary.recent_activity.length === 0 ? <div className="report-empty"><b>今天还没有训练记录。</b><p>完成一关后，知行和训练次数会按日期记在这里。</p></div> : <ol className="activity-list">
-            {summary.recent_activity.map((activity) => <li key={activity.date}><time dateTime={activity.date}>{displayActivityDate(activity.date)}</time><span>{activity.completed_sessions > 0 ? `完成 ${activity.completed_sessions} 次训练` : '记录学习状态'}</span><b>{activity.points > 0 ? `+${activity.points}` : '—'} <small>知行</small></b></li>)}
+          {summary.recent_activity.length === 0 ? <div className="report-empty"><b>今天还没有训练记录。</b><p>完成一关后，学习积分和训练次数会按日期记在这里。</p></div> : <ol className="activity-list">
+            {summary.recent_activity.map((activity) => <li key={activity.date}><time dateTime={activity.date}>{displayActivityDate(activity.date)}</time><span>{activity.completed_sessions > 0 ? `完成 ${activity.completed_sessions} 次训练` : '记录学习状态'}</span><b>{activity.points > 0 ? `+${activity.points}` : '—'} <small>学习积分</small></b></li>)}
           </ol>}
         </section>
       </div>
@@ -251,7 +236,7 @@ function ReviewPage({
       </header>
 
       <section className="mistake-bank" aria-labelledby="mistake-bank-title">
-        <header className="review-section-heading"><div><p className="eyebrow">错题本</p><h2 id="mistake-bank-title">回到当时没说清的地方。</h2></div>{!mistakesLoading && !mistakesError && <span>{mistakes.length} 个待回看</span>}</header>
+        <header className="review-section-heading"><div><p className="eyebrow">错题本</p><h2 id="mistake-bank-title" tabIndex={-1}>回到当时没说清的地方。</h2></div>{!mistakesLoading && !mistakesError && <span>{mistakes.length} 个待回看</span>}</header>
         {mistakesLoading ? <div className="review-state" aria-live="polite"><b>正在整理错题本…</b><p>把每次尚未答对的语境和线索汇总到这里。</p></div>
           : mistakesError ? <div className="review-state" role="alert"><b>错题本暂时无法读取。</b><p>{errorMessage(mistakesError)} 已保存的错题没有被清除。</p><button className="text-button" onClick={onRetryMistakes}>重新读取错题 →</button></div>
             : mistakes.length === 0 ? <div className="review-state"><b>错题本还是空的。</b><p>继续认真作答；遇到需要回看的地方，会在这里留下清晰的复习入口。</p></div>
@@ -260,7 +245,7 @@ function ReviewPage({
       </section>
 
       <section className="review-history" aria-labelledby="review-history-title">
-        <header className="review-section-heading"><div><p className="eyebrow">最近训练</p><h2 id="review-history-title">继续未走完的路径。</h2></div></header>
+        <header className="review-section-heading"><div><p className="eyebrow">最近训练</p><h2 id="review-history-title" tabIndex={-1}>继续未走完的路径。</h2></div></header>
         {loading ? <p className="review-status" role="status">正在读取训练记录…</p> : error ? <div className="review-state" role="alert"><b>训练记录暂时无法读取。</b><p>{errorMessage(error)}</p><button className="text-button" onClick={onRetrySessions}>重新读取训练记录 →</button></div> : sessions.length === 0 ? (
           <div className="review-empty"><b>还没有可回看的训练。</b><p>开始训练后，未完成的练习和已完成的总结都会出现在这里。</p></div>
         ) : (
@@ -639,8 +624,8 @@ function EmptyPage({ onHome }: { onHome: () => void }) {
 }
 
 
-function TrainingPage(props: Omit<GuidedTrainingProps, 'renderSummary'>) {
-  return <GuidedTrainingPage {...props} renderSummary={summary => <LessonSummary summary={summary} onReturnHome={props.onReturnHome} />} />
+function TrainingPage(props: Omit<GuidedTrainingProps, 'renderSummary'> & { profileId: string; onOpenSession: (sessionId: string) => void }) {
+  return <RoundTrainingPage {...props} renderSummary={summary => <LessonSummary summary={summary} onReturnHome={props.onReturnHome} />} />
 }
 
 function LessonSummary({ summary, onReturnHome }: { summary: NonNullable<TrainingSession['summary']>; onReturnHome: () => void }) {
@@ -654,7 +639,7 @@ function LessonSummary({ summary, onReturnHome }: { summary: NonNullable<Trainin
         <article><b>积累</b><p>{summary.accumulation}</p></article>
         <article><b>推理</b><p>{summary.reasoning}</p></article>
       </div>
-      <div className="earned-points" aria-label={`本关获得 ${summary.earned_points} 点`}>+{summary.earned_points}<span>知行</span></div>
+      <div className="earned-points" aria-label={`本关获得 ${summary.earned_points} 点`}>+{summary.earned_points}<span>学习积分</span></div>
       <button className="button button-primary" onClick={onReturnHome}>返回今日训练 <span aria-hidden="true">→</span></button>
     </section>
   )
@@ -713,6 +698,7 @@ export function App() {
 function LearningApp({ auth, onLogout }: { auth: AuthSession; onLogout: () => Promise<void> }) {
   const inkMotion = useInkMotion()
   const { replayTour } = useProductTour()
+  const reviewDestination = useRef<'mistakes' | 'sessions' | null>(null)
   const adminAllowed = canManage(auth) || canManageSupport(auth)
   const initialProfile = useRef(auth.mode === 'invite' ? auth.profile_id : undefined)
   const shell = useRef<HTMLDivElement>(null)
@@ -723,6 +709,18 @@ function LearningApp({ auth, onLogout }: { auth: AuthSession; onLogout: () => Pr
   const createPendingRef = useRef<{ profileId: string; lessonId: string; previousRisk: ExitRisk } | null>(null)
   const profilePendingRef = useRef<{ displayName: string; schoolStage: SchoolStage; previousRisk: ExitRisk } | null>(null)
   const { route, page, setPage, navigationModal } = usePageRoute(exitRisk)
+  const previousTab = useRef<LearnerTab>('home')
+  const savedFrom = history.state?.wenyanTrainingPath === location.hash ? history.state?.wenyanFrom : null
+  const trainingFrom = savedFrom === 'practice' || savedFrom === 'review' || savedFrom === 'profile' || savedFrom === 'home' ? savedFrom : previousTab.current
+  useLayoutEffect(() => {
+    if (page === 'training') {
+      history.replaceState({ ...history.state, wenyanTrainingPath: location.hash, wenyanFrom: trainingFrom }, '')
+    } else {
+      previousTab.current = learnerTab(page)
+      if (history.state?.wenyanTrainingPath) history.replaceState({ ...history.state, wenyanTrainingPath: null, wenyanFrom: null }, '')
+    }
+  }, [page, route.sessionId, trainingFrom])
+
   const logoutConfirmation = useConfirmationDialog(auth.user?.id ?? auth.mode)
   const startConfirmation = useConfirmationDialog(auth.user?.id ?? auth.mode)
   const onExitRiskChange = useCallback((risk: ExitRisk) => { exitRisk.current = createPendingRef.current || profilePendingRef.current ? (risk === 'working' ? 'working' : 'uncertain') : risk }, [])
@@ -821,6 +819,12 @@ function LearningApp({ auth, onLogout }: { auth: AuthSession; onLogout: () => Pr
   useEffect(() => {
     document.title = `${pageLabels[page]} · 文言·推理`
     const frame = requestAnimationFrame(() => {
+      const target = reviewDestination.current
+      reviewDestination.current = null
+      if (page === 'review' && target) {
+        jumpTo(target === 'mistakes' ? 'mistake-bank-title' : 'review-history-title')
+        return
+      }
       window.scrollTo({ top: 0, behavior: 'auto' })
       const main = document.querySelector<HTMLElement>('.page-view main')
       if (main) { main.tabIndex = -1; (main.querySelector<HTMLElement>('#render-error-title') ?? main).focus({ preventScroll: true }) }
@@ -969,14 +973,14 @@ function LearningApp({ auth, onLogout }: { auth: AuthSession; onLogout: () => Pr
   }, [])
 
   useEffect(() => {
-    if (page !== 'review' || !profile) return
+    if (!['home', 'review'].includes(page) || !profile) return
     const request = ++latestReads.current.sessions
     setReviewsLoading(true); setReviewError(null)
-    profileApi.listSessions(profile.id)
+    profileApi.listSessions(profile.id, page === 'home')
       .then(({ sessions }) => { if (mounted.current && request === latestReads.current.sessions) setReviewSessions(sessions) })
       .catch((reason) => { if (mounted.current && request === latestReads.current.sessions) setReviewError(reason instanceof Error ? reason.message : 'REQUEST_FAILED') })
       .finally(() => { if (mounted.current && request === latestReads.current.sessions) setReviewsLoading(false) })
-    void loadMistakes(profile.id)
+    if (page === 'review') void loadMistakes(profile.id)
     return () => { latestReads.current.sessions++; latestReads.current.mistakes++ }
   }, [page, profile?.id, loadMistakes, reviewReadAttempt])
 
@@ -1166,7 +1170,7 @@ function LearningApp({ auth, onLogout }: { auth: AuthSession; onLogout: () => Pr
       failure: reason => {
         uncertainIntent.current = null; setUncertainCommand(null)
         const code = reason instanceof Error ? reason.message : 'REQUEST_FAILED'
-        setError(code === 'INVALID_CONTEXT_SELECTION' ? '所选词组超出原文范围，请重新点选。' : errorMessage(reason))
+        setError(code === 'INVALID_CONTEXT_SELECTION' ? '所选词组超出原文范围，请重新点选。（INVALID_CONTEXT_SELECTION）' : errorMessage(reason))
       },
       conflict: async () => {
         uncertainIntent.current = null; setUncertainCommand(null)
@@ -1222,8 +1226,12 @@ function LearningApp({ auth, onLogout }: { auth: AuthSession; onLogout: () => Pr
 
   return <>{navigationModal}{logoutConfirmation.modal}{startConfirmation.modal}<div className={`app-shell polished waterink-theme${page !== 'admin' ? ' inkroom-formal' : ''}${!['home', 'training', 'admin'].includes(page) ? ' inkroom-pages' : ''}`} data-surface={page} ref={shell}>
     <a className="skip-link" href="#page-content" onClick={event => { event.preventDefault(); jumpTo('page-content') }}>跳到主要内容</a>
-    <AppHeader page={page} profile={profile} onNavigate={navigate} adminAllowed={adminAllowed} supportOnly={canManageSupport(auth) && !canManage(auth)} />
-    <WaterinkMobileNavigation page={page} hasProfile={!!profile} onNavigate={navigate} />
+    {page === 'admin' && adminAllowed ? <header className="workbench-header">
+      <strong>{canManage(auth) ? '教研工作台' : '用户反馈'}</strong><button type="button" className="text-button" onClick={() => navigate(profile ? 'home' : 'onboarding')}>返回学习</button>
+    </header> : <>
+      <AppHeader page={page} trainingFrom={trainingFrom} profile={profile} onNavigate={navigate} adminAllowed={adminAllowed} />
+      <WaterinkMobileNavigation page={page} trainingFrom={trainingFrom} hasProfile={!!profile} onNavigate={navigate} />
+    </>}
     {profile && (page === 'home' || page === 'practice') && <InkMotionControl reduced={inkMotion.reduced} systemReduced={inkMotion.systemReduced} onChange={inkMotion.setReduced} />}
     {auth.mode === 'invite' && <div className="auth-account-bar"><span>当前账号：{auth.user?.email ? auth.user.email.replace(/^(.{1,2}).*(@.*)$/, '$1***$2') : auth.user?.username}</span><button onClick={() => void logout()} disabled={logoutBusy}>退出登录</button>{logoutError && <p role="alert">{logoutError}</p>}</div>}
     {profilePending && !profile && <section className="auth-state" aria-label="档案创建结果核对">
@@ -1246,20 +1254,32 @@ function LearningApp({ auth, onLogout }: { auth: AuthSession; onLogout: () => Pr
     <RenderBoundary onHome={() => navigate('home')}>
     {page === 'about' && <AboutPage onNavigate={navigate} onReplayTour={replayTour} />}
     {!profile && ['onboarding', 'home', 'skills'].includes(page) && <OnboardingPage busy={busy} locked={!!profilePending} draft={profilePending} error={error} onCreate={createProfile} inviteMode={auth.mode === 'invite'} />}
-    {page === 'home' && profile && <ReadingHomePage inkMotion={inkMotion} profile={profile} lessons={lessons} loading={lessonsLoading} catalogError={lessonsError} onRetry={() => void loadLessons(profile.school_stage)} onStart={start} onAssessment={() => navigate('assessment')} onPractice={() => navigate('practice')} onStartSession={id => setPage('training', id)} onRiskChange={onExitRiskChange} isStarting={busy} error={error} mission={dailyMission} missionLoading={missionLoading} missionError={missionError} />}
+    {page === 'home' && profile && <ReadingHomePage key={profile.id}
+      renderFirstReading={(home, existing, waiting) => <FirstReadingGate profileId={profile.id} account={auth.mode === 'invite'} existing={existing} waiting={waiting}
+        lessons={lessons} onOpen={id => setPage('training', id)}>{home}</FirstReadingGate>}
+      activeSession={reviewSessions.find(item => !item.completed) ?? null} historyLoading={reviewsLoading} historyError={reviewError} onRetryHistory={() => setReviewReadAttempt(value => value + 1)} inkMotion={inkMotion} profile={profile} lessons={lessons} loading={lessonsLoading} catalogError={lessonsError} onRetry={() => void loadLessons(profile.school_stage)} onStart={start} onAssessment={() => navigate('assessment')} onPractice={() => navigate('practice')} onStartSession={id => setPage('training', id)} onRiskChange={onExitRiskChange} isStarting={busy} error={error} mission={dailyMission} missionLoading={missionLoading} missionError={missionError} />}
     {page === 'assessment' && <AssessmentPage profileId={profile?.id ?? null} onCreateProfile={() => setPage('onboarding')} onHome={() => navigate('home')} onRiskChange={onExitRiskChange} />}
     {page === 'skills' && profile && <SkillsPage summary={learningSummary} loading={summaryLoading} error={summaryError} onRetry={() => void loadLearningSummary(profile.id)} onStart={() => navigate('home')} />}
-    {page === 'practice' && profile && <SpecializedPracticePage inkMotion={inkMotion} plans={practicePlans} groupBy={practiceGroupBy} loading={practiceLoading} error={practiceError} startingLesson={busy} startError={error} onGroupByChange={setPracticeGroupBy} onRetry={() => void loadPracticePlans(profile.id, practiceGroupBy)} onStartLesson={start} />}
+    {page === 'practice' && profile && <ReadingLibrary key={profile.id} schoolStage={profile.school_stage} onStartLesson={start} starting={busy} startError={error} inkMotion={inkMotion}>
+      <SpecializedPracticePage inkMotion={inkMotion} plans={practicePlans} groupBy={practiceGroupBy} loading={practiceLoading} error={practiceError} startingLesson={busy} startError={error} onGroupByChange={setPracticeGroupBy} onRetry={() => void loadPracticePlans(profile.id, practiceGroupBy)} onStartLesson={start} />
+    </ReadingLibrary>}
     {page === 'review' && profile && <ReviewPage key={profile.id} sessions={reviewSessions} loading={reviewsLoading} error={reviewError} mistakes={mistakes} mistakesLoading={mistakesLoading} mistakesError={mistakesError} startingLesson={busy} startError={error} onOpen={openReviewSession} onRetryMistakes={() => void loadMistakes(profile.id)} onRetrySessions={() => setReviewReadAttempt(value => value + 1)} onStartLesson={start} />}
-    {page === 'profile' && profile && <ProfilePage profile={profile} onStart={() => navigate('home')} onReplayTour={replayTour} onNavigate={navigate} adminAllowed={adminAllowed} adminLabel={canManageSupport(auth) && !canManage(auth) ? '用户反馈' : '教研工作台'} />}
+    {page === 'profile' && profile && <LearnerDashboard key={profile.id} profile={profile}
+      links={<WaterinkProfileLinks onNavigate={navigate} adminAllowed={adminAllowed} adminLabel={canManage(auth) ? '教研工作台' : '用户反馈'} />}
+      onNavigate={navigate} onReplayTour={replayTour} onLogout={auth.mode === 'invite' ? () => void logout() : undefined}
+      onStartLesson={start} busy={busy} startError={error}
+      onOpenSession={id => setPage('training', id)}
+      onOpenReview={section => { reviewDestination.current = section; navigate('review') }} />}
     {page === 'report' && profile && <main aria-label="学习报告">
       <header className="report-overview"><p className="eyebrow">学习报告</p><h1>表现、过程与进度，<br />分开看得更清楚。</h1><p>正式能力档案、作答过程和练习进度分别记录，不混成一个分数。</p><nav aria-label="报告分区"><button onClick={() => jumpTo('report-ability')}>能力档案</button><button onClick={() => jumpTo('report-observations')}>作答过程</button><button onClick={() => jumpTo('report-progress')}>学习进度</button></nav></header>
+      <WeakVocabularyReport key={profile.id} profileId={profile.id} onOpenMistakes={() => { reviewDestination.current = 'mistakes'; navigate('review') }} />
       <div className="ability-report-container"><div id="report-ability" tabIndex={-1}><AbilityProfilePanel profileId={profile.id} onAssessment={() => navigate('assessment')} onPractice={() => navigate('practice')} /></div><div id="report-observations" tabIndex={-1}><ObservationReport profileId={profile.id} onPractice={() => navigate('practice')} onOpenSession={(id) => setPage('training', id)} /></div></div>
       <div id="report-progress" tabIndex={-1}><LearningReportPage summary={learningSummary} loading={summaryLoading} error={summaryError} achievements={achievements} achievementsLoading={achievementsLoading} achievementsError={achievementsError} onRetry={() => { void loadLearningSummary(profile.id); void loadAchievements(profile.id) }} onStart={() => navigate('home')} onRecommendation={(kind) => navigate(kind === 'WEAK_SKILL' ? 'review' : 'home')} /></div>
     </main>}
     {page === 'admin' && (canManageSupport(auth) && !canManage(auth) ? <main className="content-admin-page"><SupportInbox onRiskChange={onExitRiskChange} /></main> : adminAllowed ? <DualAdminWorkbench supportAllowed={canManageSupport(auth)} onExitRiskChange={onExitRiskChange}>{callback => <AdminWorkbench onExitRiskChange={callback} ability={callback => <CourseAbilityWorkbench onExitRiskChange={callback} />} questions={callback => <AssessmentQuestionWorkbench onExitRiskChange={callback} />} aiReview={callback => <AIReasonReviewWorkbench onExitRiskChange={callback} />}>{callback => <ContentAdminPage onExitRiskChange={callback} />}</AdminWorkbench>}</DualAdminWorkbench> : <main className="auth-forbidden"><p className="eyebrow">管理后台未开放</p><h1>这里不属于当前账号的权限范围。</h1><p>学习功能不受影响。如需教研管理权限，请联系内测负责人。</p><button className="button button-primary" onClick={() => setPage(profile ? 'home' : 'onboarding')}>返回学习页面</button></main>)}
     {page === 'training' && (routeSessionLoading || (!!route.sessionId && route.sessionId !== sessionId)) && <main className="route-state">{routeSessionError ? <div role="alert"><p>{routeSessionError}</p><button className="button button-primary" onClick={() => setRouteSessionAttempt(n => n + 1)}>重试读取</button><button className="text-button" onClick={() => setPage('review')}>返回复习</button></div> : <p role="status">正在恢复这次训练…</p>}</main>}
-    {page === 'training' && !routeSessionLoading && session && sessionId && route.sessionId === sessionId && <TrainingPage key={sessionId} sessionId={sessionId} session={session} busy={busy} pendingCommand={pendingCommand} error={error} recoveryNeeded={uncertainCommand?.sessionId === sessionId} onRecover={() => uncertainCommand && void runCommand(uncertainCommand)} onCommand={command} onDirtyChange={setTrainingDirty} onReturnHome={() => { window.localStorage.removeItem('wenyan.active-session'); setPage('home') }} />}
+    {page === 'training' && !routeSessionLoading && session && sessionId && profile && route.sessionId === sessionId && <TrainingPage key={sessionId} profileId={profile.id} onOpenSession={openReviewSession} sessionId={sessionId} session={session} busy={busy} pendingCommand={pendingCommand} error={error} recoveryNeeded={uncertainCommand?.sessionId === sessionId} onRecover={() => uncertainCommand && void runCommand(uncertainCommand)} onCommand={command} onDirtyChange={setTrainingDirty} onReturnHome={() => { window.localStorage.removeItem('wenyan.active-session'); setPage('home') }} />}
+    {page === 'training' && session && profile && sessionId && sessionId === route.sessionId && <FirstReadingReceipt key={`first-reading:${sessionId}`} profileId={profile.id} account={auth.mode === 'invite'} sessionId={sessionId} session={session} />}
     {page === 'training' && !route.sessionId && <EmptyPage onHome={() => setPage('home')} />}
     </RenderBoundary>
     </div>

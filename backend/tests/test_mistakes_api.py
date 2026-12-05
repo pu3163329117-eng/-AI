@@ -35,7 +35,7 @@ def _wrong_attempt(client: TestClient, profile_id: str, *, key_prefix: str, time
 
 
 def test_mistake_bank_handles_missing_and_empty_profiles():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         missing = client.get("/api/v1/profiles/missing/mistakes")
         assert missing.status_code == 404
         assert missing.json()["error"]["code"] == "PROFILE_NOT_FOUND"
@@ -47,7 +47,7 @@ def test_mistake_bank_handles_missing_and_empty_profiles():
 
 
 def test_mistake_bank_exposes_review_context_and_aggregates_repeated_wrong_attempts():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         profile_id = _create_profile(client, "错题聚合")
         _wrong_attempt(client, profile_id, key_prefix="mistake-repeat", times=2)
 
@@ -70,7 +70,7 @@ def test_mistake_bank_exposes_review_context_and_aggregates_repeated_wrong_attem
 
 
 def test_mistake_bank_does_not_mix_profiles():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         first_profile = _create_profile(client, "错题档案甲")
         second_profile = _create_profile(client, "错题档案乙")
         _wrong_attempt(client, first_profile, key_prefix="mistake-first")
@@ -86,9 +86,9 @@ def test_mistake_bank_does_not_mix_profiles():
         assert second.json()["mistakes"][0]["latest_attempt_at"] != ""
 
 
-def test_mistake_bank_uses_frozen_snapshot_for_legacy_wrong_events():
-    """Events created before context fields existed remain useful for review."""
-    with TestClient(app) as client:
+def test_mistake_bank_marks_unattributed_legacy_context_unknown():
+    """Missing stage provenance cannot borrow the session's final text."""
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         profile_id = _create_profile(client, "旧记录错题")
         with SessionLocal() as db:
             record = TrainingSession(
@@ -125,10 +125,10 @@ def test_mistake_bank_uses_frozen_snapshot_for_legacy_wrong_events():
             {
                 "lesson_id": "legacy-lesson-01",
                 "title": "旧课：由语境推断词义",
-                "source": "《旧文》",
-                "variable": "见",
-                "passage": "见其行而知其意。",
+                "source": "历史错答语境未完整保存",
+                "variable": "目标词未记录",
+                "passage": "该次错答的原文或阶段未完整保存，请回看历史训练核对。",
                 "wrong_attempts": 1,
-                "review_hint": "回到证据“其行”，先判断人物和动作关系，再解释“见”在句中的意思。",
+                "review_hint": "这条历史错答的语境归属待核对，不将当前题文或新版课程当作当时的错答原文。",
             }
         ]

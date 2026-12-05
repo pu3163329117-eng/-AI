@@ -1,0 +1,38 @@
+.reading-library__modes {
+  display: flex;
+  gap: .75rem;
+  border-bottom: 1px solid var(--waterink-line, #d6d7cf);
+  padding: .35rem clamp(1rem, 4vw, 4rem) 0;
+}
+.reading-library__modes button {
+  padding: .55rem .3rem;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.reading-library__modes [aria-pressed="true"] {border-bottom-color: currentColor;font-weight: 700;}
+.reading-library .practice-heading {min-height: 0;}
+.reading-library__query, .reading-library__filters label {display: grid;gap: .3rem;}
+.reading-library__catalogue {margin-block: 1.3rem;}
+.reading-library__query input, .reading-library__filters select {
+  width: 100%;min-width: 0;min-height: 44px;padding: .5rem .75rem;
+  color: inherit;font: inherit;border: 1px solid #96988f;border-radius: 5px;background: #fffefa;
+}
+.reading-library__filters summary {cursor: pointer;padding-block: .65rem;min-height: 44px;}
+.reading-library__filters > div {display: grid;grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr));gap: .8rem;}
+.reading-library__count {display: flex;align-items: center;justify-content: space-between;gap: .6rem;margin-block: .8rem;color: #51554e;}
+.reading-library__count button {background: transparent;border: 0;min-height: 44px;color: inherit;text-decoration: underline;cursor: pointer;}
+.reading-library__entry {display: flex;align-items: center;justify-content: space-between;gap: 1rem;border-top: 1px solid #d2d4cc;padding-block: 1.1rem;}
+.reading-library__entry > div {min-width: 0;overflow-wrap: anywhere;}
+.reading-library__entry h2, .reading-library__entry p {margin: .3rem 0;}
+.reading-library__entry h2 {font-size: clamp(1.25rem,2.3vw,1.65rem);}
+.reading-library__entry .reading-library__meta,.reading-library__points {font-size: .88rem;color: #51554e;}
+.reading-library__entry blockquote {margin: .7rem 0;padding-inline-start: .75rem;border-inline-start: 2px solid #a8afa4;font-family: inherit;}
+.reading-library__entry blockquote small {color: #51554e;margin-inline-end: .6rem;}
+.reading-library__entry button {flex: none;min-height: 44px;}
+@media (max-width: 600px) {
+  .reading-library__entry {align-items: start;flex-direction: column;gap: .5rem;}
+}

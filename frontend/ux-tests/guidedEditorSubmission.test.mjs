@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { importSource } from './import-source.mjs'
-const require = createRequire(import.meta.url), basis = await importSource('evidenceBasis.ts')
+const require = createRequire(import.meta.url), basis = await importSource('evidenceBasis.ts'), reader=await importSource('reader.ts')
 function nodes(n) { return !n || typeof n !== 'object' ? [] : [n, ...[n.props?.children].flat(Infinity).flatMap(nodes)] }
 function text(n) { return n == null || typeof n === 'boolean' ? '' : typeof n !== 'object' ? String(n) : [n.props?.children].flat(Infinity).map(text).join('') }
 const button = (tree, label) => { const n = nodes(tree).find(n => n.type === 'button' && text(n) === label); assert.ok(n, label); return n }
@@ -16,9 +16,10 @@ async function host(patch = {}) {
   const slots = [], effects = [], calls = [], exports = {}; let cursor = 0
   const props = { session, sessionId: 'qa', answer: '借助', busy: false, onDirtyChange: () => {}, onCommand: (...args) => calls.push(['legacy', ...args]), onSubmitDraft: p => calls.push(['submit', p]), ...patch }
   new Function('require', 'exports', code)(path => {
-    if (path === 'react') return { useState(v) { const i = cursor++; if (!(i in slots)) slots[i] = typeof v === 'function' ? v() : v; return [slots[i], next => { slots[i] = next }] }, useEffect(fn) { effects.push(fn) } }
+    if (path === 'react') return { useMemo: fn => fn(), useState(v) { const i = cursor++; if (!(i in slots)) slots[i] = typeof v === 'function' ? v() : v; return [slots[i], next => { slots[i] = next }] }, useEffect(fn) { effects.push(fn) } }
     if (path === 'react/jsx-runtime') return require(path)
     if (path === '../evidenceBasis') return basis
+    if (path === '../reader') return reader
     return {}
   }, exports)
   return { props, calls, render() { cursor = 0; effects.length = 0; const tree = exports.ReasoningEditor(props); for (const f of effects) f(); return tree } }

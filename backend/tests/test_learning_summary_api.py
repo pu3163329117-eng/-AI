@@ -28,7 +28,7 @@ def _send(client: TestClient, session_id: str, version: int, command_type: str, 
 
 
 def test_learning_summary_has_useful_zero_state_and_404():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         missing = client.get("/api/v1/profiles/missing/learning-summary")
         assert missing.status_code == 404
         assert missing.json()["error"]["code"] == "PROFILE_NOT_FOUND"
@@ -50,7 +50,7 @@ def test_learning_summary_has_useful_zero_state_and_404():
 
 
 def test_learning_summary_aggregates_completion_points_streak_and_accuracy():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         profile_id = _create_profile(client)
         created = client.post("/api/v1/training/sessions", json={"profile_id": profile_id})
         assert created.status_code == 201

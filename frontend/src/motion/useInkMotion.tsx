@@ -24,7 +24,7 @@ export function useInkMotion() {
 
 export function InkMotionControl({ reduced, systemReduced, onChange }: { reduced: boolean; systemReduced: boolean; onChange: (value: boolean) => void }) {
   return <div className="ink-motion-control">
-    <span>入画·墨动 <small>本地交互样板</small></span>
+    <span>页面动效</span>
     <label><input type="checkbox" checked={reduced || systemReduced} disabled={systemReduced} onChange={event => onChange(event.target.checked)} />减少动效</label>
     {systemReduced && <small>遵循系统设置</small>}
   </div>

@@ -31,7 +31,7 @@ def review_db(monkeypatch):
     seed_knowledge(db, annotations, corpus); db.commit()
     row = db.scalar(select(KnowledgeOccurrence).where(KnowledgeOccurrence.kind == 'ANNOTATION'))
     app.dependency_overrides[get_db] = lambda: db
-    client = TestClient(app, raise_server_exceptions=True)  # No lifespan/global DB.
+    client = TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}, raise_server_exceptions=True)  # No lifespan/global DB.
     yield db, client, row, context, corpus, annotations
     client.close()
     app.dependency_overrides.pop(get_db, None)

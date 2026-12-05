@@ -29,7 +29,7 @@ def context(monkeypatch):
     Base.metadata.create_all(engine)
     db = Session(engine)
     app.dependency_overrides[get_db] = lambda: db
-    client = TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000))
+    client = TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000))
     try:
         yield client, db
     finally:
@@ -166,5 +166,5 @@ def test_foreign_origins_rejected(context, origin):
 
 
 def test_nonloopback_requests_rejected_before_loading_database():
-    with TestClient(app, base_url="http://192.168.1.5:5173", client=("192.168.1.8", 50000)) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}, base_url="http://192.168.1.5:5173", client=("192.168.1.8", 50000)) as client:
         assert client.get(ROOT).status_code == 403

@@ -57,7 +57,7 @@ def _start(client: TestClient, lesson_id: str) -> dict:
 
 
 def test_publish_requires_a_review_of_this_exact_content_version():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client)
         assert lesson["review"]["status"] == "UNREVIEWED"
         blocked = publish(client, lesson["id"])
@@ -83,7 +83,7 @@ def test_publish_requires_a_review_of_this_exact_content_version():
 def test_missing_provenance_cannot_be_approved_or_published(stage: str, field: str):
     payload = _payload()
     payload["content"][stage]["reading_context"].pop(field)
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client, payload)
         rejected = review(client, lesson["id"], {"reviewer": "教研验收"})
         assert rejected.status_code == 422, rejected.json()
@@ -96,7 +96,7 @@ def test_missing_provenance_cannot_be_approved_or_published(stage: str, field: s
 
 
 def test_review_then_edit_requires_rereview_and_freezes_existing_session():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client)
         lesson_id = lesson["id"]
         old_review = approve(client, lesson_id)["review"]
@@ -143,7 +143,7 @@ def test_review_then_edit_requires_rereview_and_freezes_existing_session():
 
 
 def test_exact_noop_save_keeps_a_published_review_but_metadata_edits_do_not():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client)
         lesson_id = lesson["id"]
         review = approve(client, lesson_id)["review"]
@@ -162,7 +162,7 @@ def test_exact_noop_save_keeps_a_published_review_but_metadata_edits_do_not():
 
 
 def test_reviewer_is_required_not_just_whitespace():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client)
         response = review(client, lesson["id"], {"reviewer": "   "})
         assert response.status_code == 422
@@ -174,7 +174,7 @@ def test_roundtrip_of_resolved_context_is_not_a_new_content_revision():
     for stage in ("CORE", "TRANSFER"):
         payload["content"][stage].pop("reading_context")
         payload["content"][stage].update(source="《论语·述而》", passage="择其善者而从之。", evidence="善者")
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client, payload)
         assert all("reading_context" in body for body in lesson["content"].values())
         review_before = deepcopy(lesson["review"])
@@ -196,7 +196,7 @@ def test_multiple_reviews_in_one_second_select_the_latest_and_freeze_session_att
             return instant.astimezone(tz) if tz else instant.replace(tzinfo=None)
 
     monkeypatch.setattr(main_module, "datetime", SameSecondClock)
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client)
         lesson_id = lesson["id"]
         first = review(client, lesson_id, {"reviewer": "第一位教研"})
@@ -231,7 +231,7 @@ def test_shared_target_word_cannot_hide_wrong_source_or_noncontinuous_splicing(p
     payload = _payload()
     payload["content"]["CORE"]["passage"] = passage
     payload["content"]["CORE"]["reading_context"]["paragraphs"] = paragraphs
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client, payload)
         response = review(client, lesson["id"], {"reviewer": "题源验收"})
         assert response.status_code == 422, response.json()
@@ -248,7 +248,7 @@ def test_continuous_source_matching_allows_only_punctuation_and_whitespace_varia
     payload = _payload()
     payload["content"]["CORE"]["passage"] = "甲从乙学，择善而从之。"
     payload["content"]["CORE"]["reading_context"]["paragraphs"] = ["前有介绍。甲 从乙学；择善而从之！后有结语。"]
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client, payload)
         reviewed = approve(client, lesson["id"])
         assert reviewed["review"]["issues"] == []
@@ -256,7 +256,7 @@ def test_continuous_source_matching_allows_only_punctuation_and_whitespace_varia
 
 
 def test_old_tab_cannot_approve_a_revision_it_has_not_read_or_write_an_audit():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client)
         old_version = lesson["review"]["content_version"]
         changed = client.patch(f"/api/v1/admin/lessons/{lesson['id']}", json={"title": "另一个标签页修改的题目"})
@@ -274,7 +274,7 @@ def test_old_tab_cannot_approve_a_revision_it_has_not_read_or_write_an_audit():
 
 
 def test_old_tab_cannot_publish_even_when_the_new_revision_is_approved():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client)
         old_version = approve(client, lesson["id"])["review"]["content_version"]
         assert client.patch(f"/api/v1/admin/lessons/{lesson['id']}", json={"title": "新版本教学标题"}).status_code == 200
@@ -289,7 +289,7 @@ def test_old_tab_cannot_publish_even_when_the_new_revision_is_approved():
 
 
 def test_old_tab_patch_cannot_overwrite_a_newer_revision_or_unpublish_it():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client)
         old_version = lesson["review"]["content_version"]
         edited = client.patch(f"/api/v1/admin/lessons/{lesson['id']}", json={
@@ -309,7 +309,7 @@ def test_old_tab_patch_cannot_overwrite_a_newer_revision_or_unpublish_it():
 
 @pytest.mark.parametrize("action,fields", [("review", {"reviewer": "教研"}), ("publish", {})])
 def test_approval_and_publication_require_the_visible_content_version(action, fields):
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         lesson = _create(client)
         response = client.post(f"/api/v1/admin/lessons/{lesson['id']}/{action}", json=fields)
         assert response.status_code == 422

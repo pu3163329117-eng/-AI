@@ -40,7 +40,7 @@ def _profile(client: TestClient, school_stage: str) -> str:
 
 def test_each_stage_has_a_richer_public_catalogue_and_every_lesson_starts():
     """All learner-visible lessons must have complete, session-ready two-stage content."""
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         for school_stage in ("JUNIOR", "SENIOR"):
             catalogue = client.get("/api/v1/lessons", params={"school_stage": school_stage})
             assert catalogue.status_code == 200

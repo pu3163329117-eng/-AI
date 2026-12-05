@@ -152,9 +152,12 @@ def finish_write(db, profile_id, operation, key, request_hash, response):
     return response
 
 
-def generate(db, profile_id, practice_level, key):
+def generate(db, profile_id, practice_level, key, *, same_stage_only=False):
     ensure_profile(db, profile_id)
-    request_hash = digest({"practice_level": practice_level})
+    request = {"practice_level": practice_level}
+    if same_stage_only:
+        request["same_stage_only"] = True
+    request_hash = digest(request)
     previous = receipt(db, profile_id, "GENERATE", key, request_hash)
     if previous:
         return previous, False
@@ -163,10 +166,16 @@ def generate(db, profile_id, practice_level, key):
     source = "USER_CHOICE" if practice_level else "FORMAL_ASSESSMENT" if projection["level"] else "FOUNDATION_DEFAULT"
     head = db.get(RecommendationHead, profile_id, populate_existing=True)
     current = db.get(RecommendationPlan, head.plan_id) if head else None
+    # First use may race a learner opening their existing learning route in another tab.
+    if same_stage_only and current:
+        return finish_write(db, profile_id, "GENERATE", key, request_hash, {"plan": public_plan(db, current)}), False
     completed = {session.snapshot.get("lesson", {}).get("id") or session.lesson_id for session in db.scalars(
         select(TrainingSession).where(TrainingSession.profile_id == profile_id)) if session.snapshot.get("completed")}
     candidates, excluded = [], 0
-    for lesson in db.scalars(select(Lesson).where(Lesson.status == "PUBLISHED").order_by(Lesson.level_order, Lesson.id)):
+    catalogue = select(Lesson).where(Lesson.status == "PUBLISHED")
+    if same_stage_only:
+        catalogue = catalogue.where(Lesson.school_stage == db.get(LearnerProfile, profile_id).school_stage)
+    for lesson in db.scalars(catalogue.order_by(Lesson.level_order, Lesson.id)):
         if lesson.id in completed:
             continue
         state, invalid_reason = lesson_state(db, lesson.id)

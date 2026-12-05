@@ -1,0 +1,69 @@
+{
+  "App.tsx": {
+    "before_sha256": "a84e404b716bf63152ff2de60d2baedcd23ffa3ed4d7b3ac2c925c0ea6a461c2",
+    "edits": [
+      {
+        "before": "import { GuidedTrainingPage, type GuidedTrainingProps } from './components/GuidedTrainingPage'\nimport { ReasoningEditor, ReasoningHistory } from './components/ReasoningEditor'\n",
+        "after": "import { GuidedTrainingPage, type GuidedTrainingProps } from './components/GuidedTrainingPage'\nimport { RoundTrainingPage } from './components/RoundTrainingPage'\nimport { ReasoningEditor, ReasoningHistory } from './components/ReasoningEditor'\n"
+      },
+      {
+        "before": "\nfunction TrainingPage(props: Omit<GuidedTrainingProps, 'renderSummary'>) {\n  return <GuidedTrainingPage {...props} renderSummary={summary => <LessonSummary summary={summary} onReturnHome={props.onReturnHome} />} />\n}\n",
+        "after": "\nfunction TrainingPage(props: Omit<GuidedTrainingProps, 'renderSummary'> & { profileId: string; onOpenSession: (sessionId: string) => void }) {\n  return <RoundTrainingPage {...props} renderSummary={summary => <LessonSummary summary={summary} onReturnHome={props.onReturnHome} />} />\n}\n"
+      },
+      {
+        "before": "    {page === 'training' && (routeSessionLoading || (!!route.sessionId && route.sessionId !== sessionId)) && <main className=\"route-state\">{routeSessionError ? <div role=\"alert\"><p>{routeSessionError}</p><button className=\"button button-primary\" onClick={() => setRouteSessionAttempt(n => n + 1)}>重试读取</button><button className=\"text-button\" onClick={() => setPage('review')}>返回复习</button></div> : <p role=\"status\">正在恢复这次训练…</p>}</main>}\n    {page === 'training' && !routeSessionLoading && session && sessionId && route.sessionId === sessionId && <TrainingPage key={sessionId} sessionId={sessionId} session={session} busy={busy} pendingCommand={pendingCommand} error={error} recoveryNeeded={uncertainCommand?.sessionId === sessionId} onRecover={() => uncertainCommand && void runCommand(uncertainCommand)} onCommand={command} onDirtyChange={setTrainingDirty} onReturnHome={() => { window.localStorage.removeItem('wenyan.active-session'); setPage('home') }} />}\n    {page === 'training' && !route.sessionId && <EmptyPage onHome={() => setPage('home')} />}\n",
+        "after": "    {page === 'training' && (routeSessionLoading || (!!route.sessionId && route.sessionId !== sessionId)) && <main className=\"route-state\">{routeSessionError ? <div role=\"alert\"><p>{routeSessionError}</p><button className=\"button button-primary\" onClick={() => setRouteSessionAttempt(n => n + 1)}>重试读取</button><button className=\"text-button\" onClick={() => setPage('review')}>返回复习</button></div> : <p role=\"status\">正在恢复这次训练…</p>}</main>}\n    {page === 'training' && !routeSessionLoading && session && sessionId && profile && route.sessionId === sessionId && <TrainingPage key={sessionId} profileId={profile.id} onOpenSession={openReviewSession} sessionId={sessionId} session={session} busy={busy} pendingCommand={pendingCommand} error={error} recoveryNeeded={uncertainCommand?.sessionId === sessionId} onRecover={() => uncertainCommand && void runCommand(uncertainCommand)} onCommand={command} onDirtyChange={setTrainingDirty} onReturnHome={() => { window.localStorage.removeItem('wenyan.active-session'); setPage('home') }} />}\n    {page === 'training' && !route.sessionId && <EmptyPage onHome={() => setPage('home')} />}\n"
+      }
+    ]
+  },
+  "components/ReadingHomePage.tsx": {
+    "before_sha256": "a8f6ec7721ac33c629fe7038fcac5c09fd65da2d92813b0e88eb91b9cba49efc",
+    "edits": [
+      {
+        "before": "import { RepellingTitle } from '../motion/RepellingTitle'\n\n",
+        "after": "import { RepellingTitle } from '../motion/RepellingTitle'\nimport { TrainingRoundEntry } from './TrainingRoundEntry'\nimport { useCallback, useRef, useState } from 'react'\n\n"
+      },
+      {
+        "before": "export function ReadingHomePage({ profile, lessons, loading, catalogError, onRetry, onStart, onAssessment, onPractice, onStartSession, onRiskChange, isStarting, error, mission, missionLoading, missionError, inkMotion }: ReadingHomePageProps) {\n  const todayLesson = mission?.recommended_lesson ?? lessons[0]\n",
+        "after": "export function ReadingHomePage({ profile, lessons, loading, catalogError, onRetry, onStart, onAssessment, onPractice, onStartSession, onRiskChange, isStarting, error, mission, missionLoading, missionError, inkMotion }: ReadingHomePageProps) {\n  const risks = useRef<{ round: ExitRisk; recommendation: ExitRisk }>({ round: null, recommendation: null })\n  const [riskValues, setRiskValues] = useState(risks.current)\n  const updateRisk = useCallback((kind: 'round' | 'recommendation', risk: ExitRisk) => {\n    if (risks.current[kind] === risk) return\n    risks.current[kind] = risk\n    setRiskValues({ ...risks.current })\n    const values = Object.values(risks.current)\n    onRiskChange(values.includes('working') ? 'working' : values.includes('uncertain') ? 'uncertain' : values.includes('dirty') ? 'dirty' : null)\n  }, [onRiskChange])\n  const roundRisk = useCallback((risk: ExitRisk) => updateRisk('round', risk), [updateRisk])\n  const recommendationRisk = useCallback((risk: ExitRisk) => updateRisk('recommendation', risk), [updateRisk])\n  const todayLesson = mission?.recommended_lesson ?? lessons[0]\n"
+      },
+      {
+        "before": "          <p className=\"reading-home-meta\">{todayLesson.source} · {todayLesson.difficulty} · 约 {todayLesson.estimated_minutes} 分钟</p>\n          <button type=\"button\" className=\"button button-primary reading-home-start\" onClick={() => onStart(todayLesson.id)} disabled={isStarting}>\n            {isStarting ? '正在准备训练…' : '开始今日关卡'} <span aria-hidden=\"true\">→</span>\n          </button>\n        </> : <><h1 id=\"home-title\">等一篇适合你的文章。</h1><CatalogEmpty stageLabel={stageLabel} /></>}\n",
+        "after": "          <p className=\"reading-home-meta\">{todayLesson.source} · {todayLesson.difficulty} · 约 {todayLesson.estimated_minutes} 分钟</p>\n        </> : <><h1 id=\"home-title\">等一篇适合你的文章。</h1><CatalogEmpty stageLabel={stageLabel} /></>}\n"
+      },
+      {
+        "before": "        </> : <><h1 id=\"home-title\">等一篇适合你的文章。</h1><CatalogEmpty stageLabel={stageLabel} /></>}\n        {error && <p className=\"request-error\" role=\"alert\">无法开始训练：{error}</p>}\n",
+        "after": "        </> : <><h1 id=\"home-title\">等一篇适合你的文章。</h1><CatalogEmpty stageLabel={stageLabel} /></>}\n        <TrainingRoundEntry profileId={profile.id} busy={isStarting || !!riskValues.recommendation} onOpen={onStartSession} onRiskChange={roundRisk} />\n        {error && <p className=\"request-error\" role=\"alert\">无法开始训练：{error}</p>}\n"
+      },
+      {
+        "before": "\n    <RecommendationQueue profileId={profile.id} onAssessment={onAssessment} onPractice={onPractice} onStartSession={onStartSession} onRiskChange={onRiskChange} externalBusy={isStarting} />\n\n",
+        "after": "\n    <RecommendationQueue profileId={profile.id} onAssessment={onAssessment} onPractice={onPractice} onStartSession={onStartSession} onRiskChange={recommendationRisk} externalBusy={isStarting || !!riskValues.round} />\n\n"
+      },
+      {
+        "before": "    <section className=\"reading-home-catalog\" aria-labelledby=\"catalog-title\">\n      <header><div><p className=\"eyebrow\">已有课程 · 保留旧练习入口</p><h2 id=\"catalog-title\">{stageLabel}关卡</h2></div>{!loading && !catalogError && lessons.length > 0 && <span>{lessons.length} 个可选关卡</span>}</header>\n      {loading ? <CatalogLoading compact /> : catalogError ? <CatalogError error={catalogError} onRetry={onRetry} compact /> : lessons.length === 0 ? <CatalogEmpty stageLabel={stageLabel} compact /> : <div className=\"reading-home-courses\">\n",
+        "after": "    <section className=\"reading-home-catalog\" aria-labelledby=\"catalog-title\">\n      <header><div><p className=\"eyebrow\">双题专项 · 保留旧练习入口，不计作六题轮次</p><h2 id=\"catalog-title\">{stageLabel}文章短练习</h2></div>{!loading && !catalogError && lessons.length > 0 && <span>{lessons.length} 个可选练习</span>}</header>\n      {loading ? <CatalogLoading compact /> : catalogError ? <CatalogError error={catalogError} onRetry={onRetry} compact /> : lessons.length === 0 ? <CatalogEmpty stageLabel={stageLabel} compact /> : <div className=\"reading-home-courses\">\n"
+      },
+      {
+        "before": "      {loading ? <CatalogLoading compact /> : catalogError ? <CatalogError error={catalogError} onRetry={onRetry} compact /> : lessons.length === 0 ? <CatalogEmpty stageLabel={stageLabel} compact /> : <div className=\"reading-home-courses\">\n        {lessons.map((lesson, index) => <LessonCard key={lesson.id} lesson={lesson} index={index} current={lesson.id === todayLesson?.id} onStart={onStart} busy={isStarting} />)}\n      </div>}\n",
+        "after": "      {loading ? <CatalogLoading compact /> : catalogError ? <CatalogError error={catalogError} onRetry={onRetry} compact /> : lessons.length === 0 ? <CatalogEmpty stageLabel={stageLabel} compact /> : <div className=\"reading-home-courses\">\n        {lessons.map((lesson, index) => <LessonCard key={lesson.id} lesson={lesson} index={index} current={lesson.id === todayLesson?.id} onStart={onStart} busy={isStarting || !!riskValues.round || !!riskValues.recommendation} />)}\n      </div>}\n"
+      }
+    ]
+  },
+  "components/GuidedTrainingPage.tsx": {
+    "before_sha256": "0d49be702e7f29dc45ee169f7ab3869eb6ad1f4e4071d44d008b4d4f5cb56063",
+    "edits": [
+      {
+        "before": "  renderSummary: (summary: NonNullable<TrainingSession['summary']>) => ReactNode\n}\n",
+        "after": "  renderSummary: (summary: NonNullable<TrainingSession['summary']>) => ReactNode\n  progressLabel?: string\n}\n"
+      },
+      {
+        "before": "\nfunction GuidedTrainingBody({ sessionId, session, busy, pendingCommand, error, recoveryNeeded, onRecover, onCommand, onReturnHome, onDirtyChange, renderSummary }: GuidedTrainingProps) {\n  const [answer, setAnswer] = useState<string | null>(restoredAnswer(session))\n",
+        "after": "\nfunction GuidedTrainingBody({ sessionId, session, busy, pendingCommand, error, recoveryNeeded, onRecover, onCommand, onReturnHome, onDirtyChange, renderSummary, progressLabel }: GuidedTrainingProps) {\n  const [answer, setAnswer] = useState<string | null>(restoredAnswer(session))\n"
+      },
+      {
+        "before": "    <div className=\"training-shell\"><section className=\"lesson guided-task-card\" aria-labelledby={session.completed ? 'summary-title' : 'guided-task-title'}>\n      <div className=\"lesson-meta\"><span>{session.source}</span><span>{session.stage === 'CORE' ? '原文推理 · 1 / 2' : '陌生文迁移 · 2 / 2'}</span></div>\n      {session.completed && session.summary ? renderSummary(session.summary) : <>\n",
+        "after": "    <div className=\"training-shell\"><section className=\"lesson guided-task-card\" aria-labelledby={session.completed ? 'summary-title' : 'guided-task-title'}>\n      <div className=\"lesson-meta\"><span>{session.source}</span><span>{progressLabel ?? (session.stage === 'CORE' ? '原文推理 · 1 / 2' : '陌生文迁移 · 2 / 2')}</span></div>\n      {session.completed && session.summary ? renderSummary(session.summary) : <>\n"
+      }
+    ]
+  }
+}

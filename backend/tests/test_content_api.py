@@ -16,7 +16,7 @@ def _profile(client: TestClient, school_stage: str) -> str:
 
 
 def test_lesson_catalogue_contract_and_explicit_senior_session():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         junior = client.get("/api/v1/lessons", params={"school_stage": "JUNIOR"})
         assert junior.status_code == 200
         assert set(junior.json()["lessons"][0]) == {"id", "title", "source", "difficulty", "estimated_minutes", "summary"}
@@ -37,7 +37,7 @@ def test_lesson_catalogue_contract_and_explicit_senior_session():
 
 
 def test_next_lesson_selects_stage_and_rejects_cross_stage_request():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         profile_id = _profile(client, "JUNIOR")
         next_lesson = client.get("/api/v1/lessons/next", params={"school_stage": "JUNIOR", "profile_id": profile_id})
         assert next_lesson.status_code == 200

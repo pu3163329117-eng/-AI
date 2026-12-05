@@ -1,0 +1,98 @@
+.first-reading-guide {
+  box-sizing: border-box;
+  width: min(100%, 54rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3.5rem) clamp(1rem, 4vw, 3rem) 2rem;
+  color: var(--waterink-ink, #252624);
+  overflow-wrap: anywhere;
+}
+
+.first-reading-guide__heading {
+  padding: clamp(1rem, 3vw, 2.25rem);
+  border-inline-start: 3px solid var(--waterink-ink, #252624);
+  background-color: var(--waterink-paper, #f8f7f3);
+  background-image: var(--waterink-heading-wash), var(--waterink-art);
+  background-size: cover;
+  background-position: center, right 44%;
+}
+
+.first-reading-guide__heading h1 {
+  margin: 0;
+  font-family: var(--waterink-serif, 'Songti SC', SimSun, serif);
+  font-size: clamp(1.65rem, 4vw, 2.5rem);
+  line-height: 1.4;
+}
+
+.first-reading-guide__heading p {
+  margin: .6rem 0 0;
+  line-height: 1.7;
+}
+
+.first-reading-guide__steps {
+  margin: 1rem 0;
+  padding-inline-start: 2rem;
+}
+
+.first-reading-guide__steps li {
+  padding: .75rem .25rem;
+  border-block-end: 1px solid var(--waterink-line, #dcded7);
+  line-height: 1.65;
+}
+
+.first-reading-guide__steps li::marker {
+  color: var(--waterink-muted, #62645f);
+  font-variant-numeric: tabular-nums;
+}
+
+.first-reading-guide__steps strong {
+  display: inline-block;
+  margin-inline-end: 1rem;
+  font-family: var(--waterink-serif, 'Songti SC', SimSun, serif);
+  font-size: 1.125rem;
+}
+
+.first-reading-guide__steps span,
+.first-reading-guide__actions span {
+  color: var(--waterink-muted, #62645f);
+}
+
+.first-reading-guide__notice {
+  margin: .75rem 0;
+  padding-inline-start: .75rem;
+  border-inline-start: 2px solid currentColor;
+  line-height: 1.6;
+}
+
+.first-reading-guide__route {
+  margin: .75rem 0;
+  color: var(--waterink-muted, #62645f);
+  line-height: 1.6;
+}
+
+.first-reading-guide__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+}
+
+.first-reading-guide__actions .button { margin: 0; min-height: 48px; }
+.first-reading-guide__skip {
+  min-height: 48px;
+  padding-inline: .75rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+  cursor: pointer;
+}
+
+.first-reading-guide__actions button:focus-visible { outline: 2px solid var(--waterink-ink, #252624); outline-offset: 3px; }
+.first-reading-guide__skip:disabled { opacity: .55; cursor: wait; }
+
+@media (max-width: 39rem) {
+  .first-reading-guide__steps strong { display: block; }
+  .first-reading-guide__steps li { padding-block: .55rem; }
+}

@@ -288,7 +288,7 @@ def test_route_auth_origin_and_sse_resume(bridge):
     controller.service = service
     app = FastAPI()
     app.include_router(router)
-    client = TestClient(app, base_url="http://127.0.0.1")
+    client = TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}, base_url="http://127.0.0.1")
     headers = {"Authorization": f"Bearer {'t' * 32}", "Origin": "http://127.0.0.1:5173"}
     try:
         assert client.post("/api/v1/collaboration/tasks", json=request_task().model_dump(mode="json")).status_code == 401
@@ -333,7 +333,7 @@ def test_main_lifespan_runs_file_backed_mock_bridge(monkeypatch):
     monkeypatch.setenv("WENYAN_COLLABORATION_DATABASE_URL", f"sqlite:///{db_path}")
     headers = {"Authorization": f"Bearer {token}", "Origin": "http://127.0.0.1:5173"}
     try:
-        with TestClient(app, base_url="http://127.0.0.1") as client:
+        with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}, base_url="http://127.0.0.1") as client:
             created = client.post("/api/v1/collaboration/tasks", json=request_task().model_dump(mode="json"), headers=headers)
             assert created.status_code == 201
             task_id = created.json()["task"]["id"]

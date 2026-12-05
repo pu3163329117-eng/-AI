@@ -148,3 +148,8 @@
   .waterink-theme .reading-home-context { margin-top: 20px; }
   .waterink-theme .reading-home .reading-home-start { margin-top: 20px; }
 }
+
+.waterink-theme .today-task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.waterink-theme .today-more { margin-top: 20px; border-block: 1px solid var(--waterink-line); }
+.waterink-theme .today-more > summary { padding: 14px 4px; min-height: 48px; cursor: pointer; font-weight: 600; }
+.waterink-theme .today-more[open] > .training-round-entry { margin: 12px 0 24px; }

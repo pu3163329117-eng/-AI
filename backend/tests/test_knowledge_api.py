@@ -47,7 +47,7 @@ def corpus_db(monkeypatch):
         yield db
     previous = app.dependency_overrides.get(get_db)
     app.dependency_overrides[get_db] = dependency
-    client = TestClient(app)  # No global startup or persistent test DB mutation.
+    client = TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"})  # No global startup or persistent test DB mutation.
     yield db, client, corpus, annotations
     client.close()
     if previous is None:
@@ -195,7 +195,7 @@ def test_bad_annotation_fails_before_insert_and_exact_repeated_anchor(corpus_db)
         selection_for(repeated, False, 0, 1)
 
 
-def test_canonical_corpus_all_thirteen_sources_exact_draft_coverage():
+def test_canonical_corpus_all_nineteen_sources_exact_draft_coverage():
     from backend.domain.knowledge_annotations import ANNOTATIONS
     from backend.domain.knowledge import sentence_for
     corpus = store.current_corpus()
@@ -205,7 +205,7 @@ def test_canonical_corpus_all_thirteen_sources_exact_draft_coverage():
         seed_knowledge(db)
         db.commit()
         body = knowledge_coverage(db)
-        assert len(corpus) == body["totals"]["documents"] == 13
+        assert len(corpus) == body["totals"]["documents"] == 19
         assert {item["source"] for item in body["documents"]} == set(corpus)
         assert body["totals"]["indexed_positions"] == sum(category(char)[0] in "LN" for context in corpus.values() for paragraph in context["paragraphs"] for char in paragraph)
         assert body["totals"]["codepoint_positions"] == sum(len(paragraph) for context in corpus.values() for paragraph in context["paragraphs"])
@@ -233,9 +233,9 @@ def test_canonical_corpus_all_thirteen_sources_exact_draft_coverage():
 def test_current_corpus_has_no_unannotated_body_positions():
     from backend.scripts.knowledge_audit import audit
     result = audit()
-    assert result["totals"]["documents"] == 13
-    assert result["totals"]["indexed_positions"] == 4362
-    assert result["totals"]["annotated_positions"] == 4362
+    assert result["totals"]["documents"] == 19
+    assert result["totals"]["indexed_positions"] == 5008
+    assert result["totals"]["annotated_positions"] == 5008
     assert result["totals"]["missing_positions"] == 0
     assert all(not item["missing"] for item in result["documents"])
 

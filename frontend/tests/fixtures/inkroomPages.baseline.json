@@ -1,0 +1,23 @@
+{
+  "observations.ts": "e5fa4c849b621cfe4143a2e054b30723f8341852efb22241af7693e9b298b9dd",
+  "api.ts": "3f5d4dfd74d8574a354be0e1ba2ad638d788000f0e66b80cf97ded5a2112d25e",
+  "auth.ts": "8fc6abaded85bf16e3c3335c6adf662c6a15481810acafef5e1a81c2cd98b201",
+  "assessmentApi.ts": "70519bd34cddb55e2a9a7bfa682844b12e9e2b7bcc78c9b4342a385bc21199ed",
+  "observationsApi.ts": "5858832c4e6e1306a48fa95ac10fc8150eb78f2c8c762844883ddbfb9ea13a3f",
+  "learningPath.ts": "58407a1684c57655a3a50631f1706122f9cb105c5039dcbc2ee976c9a0e296f5",
+  "trainingDraft.ts": "51e891fb9b45485926ead232f0031687c7dd88c5c021389e69b3ec9053c3b49d",
+  "components/ReadingHomePage.tsx": "b8193d54b6a59749e61cd6b36e3c320362cafbede0056fede1cce047c7d63e7b",
+  "components/ConfirmationDialog.tsx": "e9c5b75aac59c7e1aad12973bb2165441be26d1eb98f2dcd6c86d968fb73bc2a",
+  "assessment.ts": "3416d26ac158a6c12415829fa962fbbc6fe2894836a73d739baacb193d5ce297",
+  "navigation.ts": "eade44ad5bf72b6a5bf07e8b35698ee316656387df1431f6782dbfe2dcb54bd8",
+  "usePageRoute.ts": "53ae6f2fe8360a3bfc1e0c520231fd5d6d40bff1900e5b92273a533c3fcde432",
+  "App.tsx": "cf3bdd8cb8ad8c7e56abe8f4c465e7b7a6823be4823589a8fd309193be89ff17",
+  "components/BetaSupportPanel.tsx": "5c385046d837ea0a52edc0bf01eee6b6c66e5205595cf5fb15f9cba4cb9921a0",
+  "types.ts": "bce73ed8c57a781ab07d010e1b67740cc1f357fd6e3690f83715ffc67d2b5796",
+  "contracts.ts": "26fc40ddc201077c2efd8f339fd1b7187d0c84130d885b15c48bb8c48cb785b3",
+  "learningPathApi.ts": "d7de4d86613c287a27f8c25447f0576cf501fe71a72bdc4fbc26f43cd1f22af8",
+  "authBoundary.tsx": "d787dae09a9af649a8162a6ba8ebfc7ce3f899042fc3c060123174f83e9abae2",
+  "main.tsx": "5e7ccdf42386624488a9913c5f4fed2dfcbca4885523d0019a37e393607f5df2",
+  "components/ContextReader.tsx": "4a95016bc9a36706198c71f306156a936f00689e0aa61237ed2575b220cefb76",
+  "http.ts": "1040e12542ef0b1963548a2178e3525745986f2ed8667b1808800058dd7116ad"
+}

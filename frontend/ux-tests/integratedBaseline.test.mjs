@@ -5,7 +5,11 @@ import { createHash } from 'node:crypto'
 import { restoreBeforeUxTrainingApp, restoreBeforeUxTrainingEditor } from './helpers/uxTrainingResetBaseline.mjs'
 import { restoreBeforeGuidedTrainingApp, restoreBeforeGuidedTrainingMain } from './helpers/guidedTrainingBaseline.mjs'
 import { restoreGuidedEvidence } from './helpers/guidedEvidenceBaseline.mjs'
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+import { restoreDelivery } from '../tests/helpers/deliveryProjection.mjs'
+const read = path => {
+  const value = readFileSync(new URL(path, import.meta.url), 'utf8')
+  return path.startsWith('../src/') ? restoreDelivery('remote',path.slice(7),value) : value
+}
 const sha = text => createHash('sha256').update(text).digest('hex')
 const editorialUpdateApp = read('../src/App.tsx')
 const editorialUpdateDelta = JSON.parse(read('./fixtures/editorialUpdate.delta.json'))

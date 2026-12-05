@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { trainingApi } from '../api'
 import { errorMessage } from '../http'
 import { jumpTo } from '../navigation'
+import { inlineEvidenceCandidates } from '../reader'
+import './inlineEvidence.css'
 import { annotationSelectionIsCurrent, contextBasisSelectionIsCurrent, basisMatchesGraph, evidencePayload, savedBasis, type AnnotationBasisSelection, type ContextBasisSelection, type EvidenceBasis } from '../evidenceBasis'
 import './readerInteraction.css'
 import './evidenceBasis.css'
@@ -38,19 +40,30 @@ export function ReasoningEditor({ session, answer, busy, onCommand, onDirtyChang
     if (!busy && !frozen && contextBasisSelectionIsCurrent(contextBasisSelection, sessionId, session.stage)) setBasis({ kind: 'CONTEXT', evidence: contextBasisSelection.selection })
   }, [contextBasisSelection, sessionId, session.stage])
   const selection = session.context_selection
+  const inlineAvailable = !!onSubmitDraft && !frozen && !!session.reading_context
+  const candidates = useMemo(() => inlineAvailable ? inlineEvidenceCandidates(session) : [], [inlineAvailable, session])
   const chosenPosition = basis?.kind === 'CONTEXT' ? basis.evidence : basis?.annotation
   const reasonLength = Array.from(reason.trim()).length
   const saveHint = busy ? '正在处理当前操作，请稍候。'
     : frozen ? '本阶段已提交，证据与理由仅供回看。'
-    : !basis ? '先从原文选择一段，或在字词资料中选择一条注释作为依据。'
+    : !basis ? candidates.length ? '点选上方原句，即可保存并继续。' : '先从原文选择一段，或在字词资料中选择一条注释作为依据。'
     : !answer ? '请先回到题目选择一个词义结论。'
     : reasonLength > 2000 ? '理由最多 2000 字，请精简后再保存。'
     : !dirty ? onSubmitDraft ? '依据已保存，可以核验并继续；不会重复保存相同依据。' : '证据与理由已保存；修改后可以再次保存。'
     : '依据和结论已齐全，可以保存；手写理由选填。'
   return <section className="reasoning-editor" aria-labelledby="reasoning-title">
     <h2 id="reasoning-title" tabIndex={-1}>选一条依据，支持你的判断。</h2>
-    <p>可用原文或已有注释作为依据；点读不会自动保存。</p>
+    <p>{candidates.length ? '选能支持词义的原句；也可以从全文选词或采用已有注释。' : '可用原文或已有注释作为依据；点读不会自动保存。'}</p>
     <fieldset disabled={busy || frozen || session.completed}><legend>选择依据 · 理由选填</legend>
+      {candidates.length > 0 && <div className="inline-evidence-options" role="radiogroup" aria-label="本段候选原句">{candidates.map(candidate => {
+        const checked = basis?.kind === 'CONTEXT' && basis.evidence.paragraph_index === candidate.paragraph_index
+          && basis.evidence.start === candidate.start && basis.evidence.end === candidate.end
+        return <label key={`${candidate.paragraph_index}:${candidate.start}:${candidate.end}`} className={checked ? 'is-selected' : undefined}>
+          <input type="radio" name={`evidence-${sessionId}-${session.stage}`} checked={checked}
+            onChange={() => { if (!busy && !frozen) setBasis({ kind: 'CONTEXT', evidence: candidate }) }} />
+          <span>{candidate.adjacentPair && <small>合读相邻两句</small>}{candidate.token}</span>
+        </label>
+      })}</div>}
       <div className="evidence-capture"><button type="button" className="knowledge-action" disabled={!selection} onClick={() => { if (!busy && !frozen && !session.completed && selection) setBasis({ kind: 'CONTEXT', evidence: selection }) }}>将当前原文选段记为证据</button><button type="button" className="knowledge-action" onClick={() => { if (!busy && !frozen) { if (onRequestContext) onRequestContext(); else jumpTo('fulltext-title') } }}>返回原文选择证据或注释</button></div>
       {basis ? <div className="chosen-evidence"><p className="eyebrow">{basis.kind === 'CONTEXT' ? '已选原文上下文' : '已选字词注释'}</p><blockquote>{basis.kind === 'CONTEXT' ? basis.evidence.token : basis.annotation.token}</blockquote>{chosenPosition && <small>第 {chosenPosition.paragraph_index + 1} 段 · 第 {chosenPosition.start + 1}–{chosenPosition.end} 字</small>}{basis.kind === 'ANNOTATION' && <><p>{basis.annotation.meaning}</p><p className="knowledge-note">注释 v{basis.annotation.annotation_version} · {basis.annotation.status === 'DRAFT' ? '整理草稿，待核对；不是正确性证明。' : '已保存署名状态，不等于教师认证。'}</p></>}</div> : <p className="knowledge-note">尚未选择依据。可用“选择任意词组”定位同段最多 80 字，或展开字词解释选择已有注释。</p>}
       <details className="optional-reason"><summary>补充我的推断理由（选填）{reason && <span> · 已填写 {reasonLength} 字</span>}</summary>

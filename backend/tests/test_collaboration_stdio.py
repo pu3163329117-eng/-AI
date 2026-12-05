@@ -95,7 +95,9 @@ def envelope(**changes):
         run_id=str(uuid.uuid4()), task_id="synthetic-task", session_id="synthetic-session",
         prompt="请审查合成契约。", task_spec={"task_id": "synthetic-task", "project_id": "synthetic"},
         manifest={"id": "manifest-v1", "version": 1, "items": [{"source_id": "synthetic-v1", "source_version": "v1", "content": "合成资料。"}]},
-        max_output_tokens=128, timeout_seconds=1,
+        # The success path includes starting an isolated Python subprocess.
+        # Allow a cold interpreter to start on a busy CI host.
+        max_output_tokens=128, timeout_seconds=5,
     ), **changes)
 
 
@@ -159,8 +161,9 @@ def test_completed_result_requires_exact_receipt_turn_and_idle(scenario):
 def test_faults_fail_closed_and_always_reap_owned_child(scenario, code, unknown):
     adapter = FixtureAdapter(scenario)
     recorded = []
+    request = envelope(timeout_seconds=1) if code == "DSH_RUN_TIMEOUT" else envelope()
     with pytest.raises(RuntimeFailure) as failure:
-        adapter.run(envelope(), lambda kind, details: recorded.append((kind, details)), threading.Event())
+        adapter.run(request, lambda kind, details: recorded.append((kind, details)), threading.Event())
     assert failure.value.code == code
     assert failure.value.outcome_unknown is unknown
     assert adapter._processes == {} and adapter._cancel_signals == {}

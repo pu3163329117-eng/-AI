@@ -244,7 +244,7 @@ def test_readonly_ai_status_does_not_claim_live_model_or_expose_prompts():
     from fastapi.testclient import TestClient
     from backend.main import app
     from backend.ai_routes import ai_status
-    client = TestClient(app)
+    client = TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"})
     response = client.get("/api/v1/ai/status")
     assert response.status_code == 200 and response.json() == ai_status()
     assert response.json()["runtime_provider"] == "disabled"

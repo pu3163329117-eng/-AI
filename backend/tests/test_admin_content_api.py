@@ -42,7 +42,7 @@ def _draft_payload(slug: str, content: dict | None = None) -> dict:
 
 def test_editorial_draft_publish_catalogue_and_metadata_contract():
     slug = f"admin-draft-{uuid4().hex[:10]}"
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         created = client.post("/api/v1/admin/lessons", json=_draft_payload(slug))
         assert created.status_code == 201
         draft = created.json()["lesson"]
@@ -76,7 +76,7 @@ def test_editorial_draft_generates_slug_when_editor_omits_it():
     payload = _draft_payload("unused-slug")
     payload.pop("slug")
 
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         response = client.post("/api/v1/admin/lessons", json=payload)
 
     assert response.status_code == 201
@@ -87,7 +87,7 @@ def test_editorial_draft_generates_slug_when_editor_omits_it():
 
 def test_editorial_updates_do_not_rewrite_an_existing_session_snapshot():
     slug = f"admin-freeze-{uuid4().hex[:10]}"
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         created = client.post("/api/v1/admin/lessons", json=_draft_payload(slug, _content("旧文本")))
         lesson_id = created.json()["lesson"]["id"]
         approve(client, lesson_id)

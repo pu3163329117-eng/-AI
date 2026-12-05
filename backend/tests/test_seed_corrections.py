@@ -116,7 +116,7 @@ def test_existing_training_snapshot_keeps_the_original_edition_and_answer(legacy
     assert _payloads(db)[(lesson_id, "TRANSFER")]["correct_answer"] == "犯罪"
 
 
-def test_all_sixteen_seed_stages_have_thirteen_ready_source_units_without_fake_human_reviews():
+def test_all_forty_seed_stages_have_nineteen_ready_source_units_without_fake_human_reviews():
     sources = set()
     stages = 0
     for seed in SEEDS:
@@ -128,8 +128,8 @@ def test_all_sixteen_seed_stages_have_thirteen_ready_source_units_without_fake_h
             assert context["source_url"].startswith("https://")
             assert context["text_version"] and "待" not in context["text_version"]
             assert "reviewer" not in context and "reviewed_at" not in context
-    assert stages == 16
-    assert len(sources) == 13
+    assert stages == 40
+    assert len(sources) == 19
 
 
 def test_corrected_seed_snapshot_has_content_version_but_no_fabricated_reviewer(legacy_catalogue):

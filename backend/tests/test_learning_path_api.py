@@ -40,7 +40,7 @@ def setup():
     async def error(_request, exc):
         return JSONResponse(status_code=exc.status_code, content={"error": exc.detail})
 
-    client = TestClient(app)
+    client = TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"})
     yield db, client
     client.close(); db.close(); engine.dispose()
 
@@ -100,6 +100,32 @@ def start(client, task, key="start", profile="profile"):
 
 def count(db, model):
     return db.scalar(select(func.count()).select_from(model))
+
+
+def test_first_reading_filters_before_picking_course_and_preserves_receipts(setup):
+    db, client = setup
+    add_lesson(db, "a-senior", stage="SENIOR")
+    add_lesson(db, "z-junior", stage="JUNIOR")
+    headers = {"Idempotency-Key": "first-read"}
+    url = "/api/v1/profiles/profile/recommendations"
+    body = {"same_stage_only": True}
+    first = client.post(url, headers=headers, json=body)
+    assert first.status_code == 201
+    assert [t["lesson_id"] for t in first.json()["plan"]["tasks"]] == ["z-junior"]
+    assert client.post(url, headers=headers, json=body).json() == first.json()
+    assert client.post(url, headers=headers, json={}).status_code == 409
+    assert count(db, TrainingSession) == 0
+
+
+def test_first_reading_keeps_an_existing_plan(setup):
+    db, client = setup
+    add_lesson(db, "senior", stage="SENIOR")
+    original = generate(client).json()
+    add_lesson(db, "junior", stage="JUNIOR")
+    response = client.post("/api/v1/profiles/profile/recommendations",
+        headers={"Idempotency-Key": "first-read"}, json={"same_stage_only": True})
+    assert response.status_code == 200 and response.json() == original
+    assert count(db, RecommendationPlan) == 1
 
 
 def test_new_profile_null_ability_no_read_side_effects(setup):

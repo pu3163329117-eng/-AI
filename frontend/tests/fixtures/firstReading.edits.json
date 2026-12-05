@@ -1,0 +1,60 @@
+{
+  "App.tsx": [
+    {
+      "after": "import { AbilityProfilePanel } from './components/AbilityProfilePanel'\nimport { FirstReadingGate, FirstReadingReceipt } from './components/FirstReadingGate'\nimport { ReadingHomePage } from './components/ReadingHomePage'\n",
+      "before": "import { AbilityProfilePanel } from './components/AbilityProfilePanel'\nimport { ReadingHomePage } from './components/ReadingHomePage'\n"
+    },
+    {
+      "after": "      </section>\n      <div className=\"profile-actions\"><button className=\"button button-primary\" onClick={onStart}>选择文章，继续训练 <span aria-hidden=\"true\">→</span></button></div>\n      <section aria-labelledby=\"profile-help-title\">\n        <h2 id=\"profile-help-title\">帮助与反馈</h2>\n        <button className=\"button button-secondary\" onClick={onReplayTour}>重新了解产品功能</button>\n        <p>遇到操作问题，可在页面底部展开“反馈与帮助”。</p>\n      </section>\n      <WaterinkProfileLinks onNavigate={onNavigate} adminAllowed={adminAllowed} />\n",
+      "before": "      </section>\n      <div className=\"profile-actions\"><button className=\"button button-primary\" onClick={onStart}>选择文章，继续训练 <span aria-hidden=\"true\">→</span></button>\n      <button className=\"button button-secondary\" onClick={onReplayTour}>重新了解产品功能</button></div>\n      <WaterinkProfileLinks onNavigate={onNavigate} adminAllowed={adminAllowed} />\n"
+    },
+    {
+      "after": "    {!profile && ['onboarding', 'home', 'skills'].includes(page) && <OnboardingPage busy={busy} error={error} onCreate={createProfile} inviteMode={auth.mode === 'invite'} />}\n    {page === 'home' && profile && <ReadingHomePage key={profile.id}\n      renderFirstReading={(home, existing, waiting) => <FirstReadingGate profileId={profile.id} account={auth.mode === 'invite'} existing={existing} waiting={waiting}\n        lessons={lessons} onOpen={id => setPage('training', id)}>{home}</FirstReadingGate>}\n      activeSession={reviewSessions.find(item => !item.completed) ?? null} historyLoading={reviewsLoading} historyError={reviewError} onRetryHistory={() => setReviewReadAttempt(value => value + 1)} inkMotion={inkMotion} profile={profile} lessons={lessons} loading={lessonsLoading} catalogError={lessonsError} onRetry={() => void loadLessons(profile.school_stage)} onStart={start} onAssessment={() => navigate('assessment')} onPractice={() => navigate('practice')} onStartSession={id => setPage('training', id)} onRiskChange={onExitRiskChange} isStarting={busy} error={error} mission={dailyMission} missionLoading={missionLoading} missionError={missionError} />}\n    {page === 'assessment' && <AssessmentPage profileId={profile?.id ?? null} onCreateProfile={() => setPage('onboarding')} onHome={() => navigate('home')} onRiskChange={onExitRiskChange} />}\n",
+      "before": "    {!profile && ['onboarding', 'home', 'skills'].includes(page) && <OnboardingPage busy={busy} error={error} onCreate={createProfile} inviteMode={auth.mode === 'invite'} />}\n    {page === 'home' && profile && <ReadingHomePage key={profile.id} activeSession={reviewSessions.find(item => !item.completed) ?? null} historyLoading={reviewsLoading} historyError={reviewError} onRetryHistory={() => setReviewReadAttempt(value => value + 1)} inkMotion={inkMotion} profile={profile} lessons={lessons} loading={lessonsLoading} catalogError={lessonsError} onRetry={() => void loadLessons(profile.school_stage)} onStart={start} onAssessment={() => navigate('assessment')} onPractice={() => navigate('practice')} onStartSession={id => setPage('training', id)} onRiskChange={onExitRiskChange} isStarting={busy} error={error} mission={dailyMission} missionLoading={missionLoading} missionError={missionError} />}\n    {page === 'assessment' && <AssessmentPage profileId={profile?.id ?? null} onCreateProfile={() => setPage('onboarding')} onHome={() => navigate('home')} onRiskChange={onExitRiskChange} />}\n"
+    },
+    {
+      "after": "    {page === 'training' && !routeSessionLoading && session && sessionId && profile && route.sessionId === sessionId && <TrainingPage key={sessionId} profileId={profile.id} onOpenSession={openReviewSession} sessionId={sessionId} session={session} busy={busy} pendingCommand={pendingCommand} error={error} recoveryNeeded={uncertainCommand?.sessionId === sessionId} onRecover={() => uncertainCommand && void runCommand(uncertainCommand)} onCommand={command} onDirtyChange={setTrainingDirty} onReturnHome={() => { window.localStorage.removeItem('wenyan.active-session'); setPage('home') }} />}\n    {page === 'training' && session && profile && sessionId && sessionId === route.sessionId && <FirstReadingReceipt key={`first-reading:${sessionId}`} profileId={profile.id} account={auth.mode === 'invite'} sessionId={sessionId} session={session} />}\n    {page === 'training' && !route.sessionId && <EmptyPage onHome={() => setPage('home')} />}\n",
+      "before": "    {page === 'training' && !routeSessionLoading && session && sessionId && profile && route.sessionId === sessionId && <TrainingPage key={sessionId} profileId={profile.id} onOpenSession={openReviewSession} sessionId={sessionId} session={session} busy={busy} pendingCommand={pendingCommand} error={error} recoveryNeeded={uncertainCommand?.sessionId === sessionId} onRecover={() => uncertainCommand && void runCommand(uncertainCommand)} onCommand={command} onDirtyChange={setTrainingDirty} onReturnHome={() => { window.localStorage.removeItem('wenyan.active-session'); setPage('home') }} />}\n    {page === 'training' && !route.sessionId && <EmptyPage onHome={() => setPage('home')} />}\n"
+    }
+  ],
+  "components/ReadingHomePage.tsx": [
+    {
+      "after": "import { TrainingRoundEntry, type HomeRoundState } from './TrainingRoundEntry'\nimport { useCallback, useRef, useState, type ReactNode } from 'react'\n\nexport type ReadingHomePageProps = {\n  renderFirstReading?: (home: ReactNode, existing: boolean, waiting: boolean) => ReactNode\n  activeSession: ReviewSession | null; historyLoading: boolean; historyError: string | null; onRetryHistory: () => void\n",
+      "before": "import { TrainingRoundEntry, type HomeRoundState } from './TrainingRoundEntry'\nimport { useCallback, useRef, useState } from 'react'\n\nexport type ReadingHomePageProps = {\n  activeSession: ReviewSession | null; historyLoading: boolean; historyError: string | null; onRetryHistory: () => void\n"
+    },
+    {
+      "after": "/** Visual composition only. Lesson selection and all writes remain owned by App. */\nexport function ReadingHomePage({ activeSession, historyLoading, historyError, onRetryHistory, profile, lessons, loading, catalogError, onRetry, onStart, onAssessment, onPractice, onStartSession, onRiskChange, isStarting, error, mission, missionLoading, missionError, inkMotion, renderFirstReading }: ReadingHomePageProps) {\n  const risks = useRef<{ round: ExitRisk; recommendation: ExitRisk }>({ round: null, recommendation: null })\n",
+      "before": "/** Visual composition only. Lesson selection and all writes remain owned by App. */\nexport function ReadingHomePage({ activeSession, historyLoading, historyError, onRetryHistory, profile, lessons, loading, catalogError, onRetry, onStart, onAssessment, onPractice, onStartSession, onRiskChange, isStarting, error, mission, missionLoading, missionError, inkMotion }: ReadingHomePageProps) {\n  const risks = useRef<{ round: ExitRisk; recommendation: ExitRisk }>({ round: null, recommendation: null })\n"
+    },
+    {
+      "after": "  const stageLabel = profile.school_stage === 'JUNIOR' ? '初中' : '高中'\n  const home = <main className=\"reading-home\" aria-labelledby=\"home-title\">\n    <header className=\"reading-home-welcome\"><p className=\"eyebrow\">今日书房 · {stageLabel}分级</p><p>先判断词义，再从原文找依据。</p></header>\n",
+      "before": "  const stageLabel = profile.school_stage === 'JUNIOR' ? '初中' : '高中'\n  return <main className=\"reading-home\" aria-labelledby=\"home-title\">\n    <header className=\"reading-home-welcome\"><p className=\"eyebrow\">今日书房 · {stageLabel}分级</p><p>先判断词义，再从原文找依据。</p></header>\n"
+    },
+    {
+      "after": "  </main>\n  const existing = !!(resumeId || needsRoundCheck || needsHistory || catalogError || riskValues.recommendation || profile.completed_levels > 0)\n  return renderFirstReading ? renderFirstReading(home, existing, waiting || loading) : home\n}\n",
+      "before": "  </main>\n}\n"
+    }
+  ],
+  "learningPathApi.ts": [
+    {
+      "after": "  recommendations: (profileId: string, signal?: AbortSignal) => readPlan(profileId, { signal }),\n  async generate(profileId: string, practiceLevel: AbilityLevel | null, key: string, sameStageOnly = false) {\n    const body = sameStageOnly ? { practice_level: practiceLevel, same_stage_only: true } : { practice_level: practiceLevel }\n    const plan = await readPlan(profileId, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) })\n    if (!plan) throw new RequestError('INVALID_RESPONSE', 200)\n",
+      "before": "  recommendations: (profileId: string, signal?: AbortSignal) => readPlan(profileId, { signal }),\n  async generate(profileId: string, practiceLevel: AbilityLevel | null, key: string) {\n    const plan = await readPlan(profileId, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify({ practice_level: practiceLevel }) })\n    if (!plan) throw new RequestError('INVALID_RESPONSE', 200)\n"
+    }
+  ],
+  "auth.ts": [
+    {
+      "after": "// Remove only this product's private browser entries, never unrelated app data.\nexport function clearPrivateBrowserState(local: Storage, session: Storage, keepGuideProfile?: string | null) {\n  for (let i = local.length - 1; i >= 0; i -= 1) {\n    const key = local.key(i)\n    if (keepGuideProfile && key === 'wenyan.first-reading.v1.' + keepGuideProfile) continue\n    if (key && (['wenyan.profile-id', 'wenyan.active-session'].includes(key) || key.startsWith('wenyan-assessment:') || key.startsWith('wenyan-assessment-survey:') || key.startsWith('wenyan.first-reading.v1.'))) local.removeItem(key)\n  }\n",
+      "before": "// Remove only this product's private browser entries, never unrelated app data.\nexport function clearPrivateBrowserState(local: Storage, session: Storage) {\n  for (let i = local.length - 1; i >= 0; i -= 1) {\n    const key = local.key(i)\n    if (key && (['wenyan.profile-id', 'wenyan.active-session'].includes(key) || key.startsWith('wenyan-assessment:') || key.startsWith('wenyan-assessment-survey:'))) local.removeItem(key)\n  }\n"
+    }
+  ],
+  "authBoundary.tsx": [
+    {
+      "after": "}\nfunction clearBrowserState(keepGuideProfile?: string | null) { try { clearPrivateBrowserState(localStorage, sessionStorage, keepGuideProfile) } catch { /* Server identity, not storage, controls access. */ } }\nfunction uncertainAuthResult(error: unknown) {\n",
+      "before": "}\nfunction clearBrowserState() { try { clearPrivateBrowserState(localStorage, sessionStorage) } catch { /* Server identity, not storage, controls access. */ } }\nfunction uncertainAuthResult(error: unknown) {\n"
+    },
+    {
+      "after": "      configureAuthTransport(next.csrf_token)\n      if (next.mode === 'invite') clearBrowserState(next.authenticated ? next.profile_id : null)\n    }\n",
+      "before": "      configureAuthTransport(next.csrf_token)\n      if (next.mode === 'invite') clearBrowserState()\n    }\n"
+    }
+  ]
+}

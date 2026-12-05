@@ -10,16 +10,18 @@ from sqlalchemy.orm import Session
 try:
     from backend.domain.knowledge import corpus_hash, locate_annotation, selection_for, sentence_for
     from backend.domain.reading_context import reading_context_for
+    from backend.domain.corpus_registry import registered_corpus
 except ModuleNotFoundError:
     from domain.knowledge import corpus_hash, locate_annotation, selection_for, sentence_for
     from domain.reading_context import reading_context_for
+    from domain.corpus_registry import registered_corpus
 from .models import AnnotationHead, KnowledgeOccurrence, ReadingDocument
 from .annotation_review import effective
 from .seed import SEEDS
 
 
 def current_corpus() -> dict[str, dict]:
-    corpus: dict[str, dict] = {}
+    corpus: dict[str, dict] = registered_corpus()
     for lesson in SEEDS:
         for payload in lesson["contents"].values():
             context = reading_context_for(payload)

@@ -1,0 +1,28 @@
+{
+  "task": "INKROOM-FORMAL-20261022",
+  "algorithm": "SHA-256",
+  "preRender": {
+    "TrainingPage": "6ccd7594aa31b6cd5431b94ab9021ca7a00f610cc9174c7190d003b9b6bfe3e8",
+    "LearningApp": "e8e4f067290b7fbece9af03e2f2144878192c54871154d5d45ce54a88dcb53ef"
+  },
+  "trainingAttributes": "38a0b7b40aed4c9f566177293a22703ef84ef1fcbbae0253ac5db22acb4ee4fc",
+  "protectedFiles": {
+    "api.ts": "3f5d4dfd74d8574a354be0e1ba2ad638d788000f0e66b80cf97ded5a2112d25e",
+    "http.ts": "1040e12542ef0b1963548a2178e3525745986f2ed8667b1808800058dd7116ad",
+    "contracts.ts": "26fc40ddc201077c2efd8f339fd1b7187d0c84130d885b15c48bb8c48cb785b3",
+    "types.ts": "bce73ed8c57a781ab07d010e1b67740cc1f357fd6e3690f83715ffc67d2b5796",
+    "auth.ts": "8fc6abaded85bf16e3c3335c6adf662c6a15481810acafef5e1a81c2cd98b201",
+    "authBoundary.tsx": "d787dae09a9af649a8162a6ba8ebfc7ce3f899042fc3c060123174f83e9abae2",
+    "usePageRoute.ts": "53ae6f2fe8360a3bfc1e0c520231fd5d6d40bff1900e5b92273a533c3fcde432",
+    "trainingDraft.ts": "51e891fb9b45485926ead232f0031687c7dd88c5c021389e69b3ec9053c3b49d",
+    "reader.ts": "dd13d3da9e53fcc5a6ec902fdbfbb7feb4043e8118bfc0e2b9a0bcc1b964c8d7",
+    "observations.ts": "e5fa4c849b621cfe4143a2e054b30723f8341852efb22241af7693e9b298b9dd",
+    "learningPathApi.ts": "d7de4d86613c287a27f8c25447f0576cf501fe71a72bdc4fbc26f43cd1f22af8",
+    "components/confirmation.ts": "71bf973cac9cb0b4781d97eda84916e0838c745e87428d322f75f60d4fa74e77"
+  },
+  "copyOnly": {
+    "ContextReader.tsx": "e057ec5ed3b8caeb5ec528df2fc67c68ddc85a5eef8947d3237a7cce7c07085a",
+    "ReasoningEditor.tsx": "8554d1b5a95d979e0d02cba3671b90b6fa1ccf19c5a63d982c613c24f2aecd28",
+    "ReasonFeedback.tsx": "46597e1f988bd48a8e0524d70d0fc781a266cca1a936a4f6751d559c09d93b15"
+  }
+}

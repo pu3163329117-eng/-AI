@@ -39,10 +39,11 @@ export function validEmailChallenge(value: unknown): value is EmailChallenge {
 export function secondsUntil(deadline: number, now = Date.now()) { return Math.max(0, Math.ceil((deadline - now) / 1000)) }
 
 // Remove only this product's private browser entries, never unrelated app data.
-export function clearPrivateBrowserState(local: Storage, session: Storage) {
+export function clearPrivateBrowserState(local: Storage, session: Storage, keepGuideProfile?: string | null) {
   for (let i = local.length - 1; i >= 0; i -= 1) {
     const key = local.key(i)
-    if (key && (['wenyan.profile-id', 'wenyan.active-session'].includes(key) || key.startsWith('wenyan-assessment:') || key.startsWith('wenyan-assessment-survey:'))) local.removeItem(key)
+    if (keepGuideProfile && key === 'wenyan.first-reading.v1.' + keepGuideProfile) continue
+    if (key && (['wenyan.profile-id', 'wenyan.active-session'].includes(key) || key.startsWith('wenyan-assessment:') || key.startsWith('wenyan-assessment-survey:') || key.startsWith('wenyan.first-reading.v1.'))) local.removeItem(key)
   }
   session.removeItem('wenyan-ai-review-pending-v1')
   session.removeItem('wenyan-assessment-editorial-pending-v1')

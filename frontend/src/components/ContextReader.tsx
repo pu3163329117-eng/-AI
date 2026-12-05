@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CommandType, ContextScope, ContextSelection, TrainingSession } from '../types'
 import { WordKnowledge } from './WordKnowledge'
 import { KnowledgeCoverage } from './KnowledgeCoverage'
-import { readingIndex, sentenceAt, tokensFor } from '../reader'
+import { defaultSelection, readingIndex, tokensFor } from '../reader'
 import { meaningMayBeShown, type MeaningMode } from '../observations'
 import { jumpTo } from '../navigation'
 import type { AnnotationBasisSelection, ContextBasisSelection } from '../evidenceBasis'
@@ -11,36 +11,6 @@ import './readerInteraction.css'
 
 const layers: [ContextScope, string][] = [['WORD', '词'], ['SENTENCE', '句'], ['PARAGRAPH', '段'], ['WORK', '篇'], ['ERA', '时代']]
 const extentLabels = { FULL: '全文', CHAPTER: '完整章节', EXCERPT: '课内节选', PROMPT: '题目原文' }
-
-function defaultSelection(session: TrainingSession, paragraphs: string[]): ContextSelection | null {
-  // The same glyph may occur several times in one paragraph. Locate it inside
-  // the frozen prompt first, rather than taking the paragraph's first glyph.
-  const normalizedPassage = Array.from(session.passage).filter(char => /[\p{L}\p{N}]/u.test(char)).join('')
-  const normalizedVariable = Array.from(session.variable).filter(char => /[\p{L}\p{N}]/u.test(char)).join('')
-  const variableOffset = normalizedPassage.indexOf(normalizedVariable)
-  if (normalizedPassage && normalizedVariable && variableOffset >= 0) {
-    for (let paragraphIndex = 0; paragraphIndex < paragraphs.length; paragraphIndex++) {
-      const paragraph = paragraphs[paragraphIndex]
-      const positions = Array.from(paragraph).map((char, index) => ({ char, index })).filter(item => /[\p{L}\p{N}]/u.test(item.char))
-      const normalized = positions.map(item => item.char).join('')
-      const passageOffset = normalized.indexOf(normalizedPassage)
-      if (passageOffset < 0) continue
-      const before = Array.from(normalized.slice(0, passageOffset)).length
-      const within = Array.from(normalizedPassage.slice(0, variableOffset)).length
-      const length = Array.from(normalizedVariable).length
-      const start = positions[before + within].index
-      const end = positions[before + within + length - 1].index + 1
-      return { paragraph_index: paragraphIndex, start, end, token: Array.from(paragraph).slice(start, end).join(''), paragraph, sentence: sentenceAt(paragraph, start, end), scope: 'WORD' }
-    }
-  }
-  const paragraphIndex = paragraphs.findIndex(paragraph => paragraph.includes(session.variable) && paragraph.includes(session.evidence))
-  const index = paragraphIndex < 0 ? paragraphs.findIndex(paragraph => paragraph.includes(session.variable)) : paragraphIndex
-  if (index < 0) return null
-  const paragraph = paragraphs[index]
-  const start = Array.from(paragraph.slice(0, paragraph.indexOf(session.variable))).length
-  const end = start + Array.from(session.variable).length
-  return { paragraph_index: index, start, end, token: session.variable, paragraph, sentence: sentenceAt(paragraph, start, end), scope: 'WORD' }
-}
 
 export function ContextReader({ sessionId, session, busy, onCommand, isMeaningAllowed = false, onRevealMeaning, meaningMode = 'LEGACY', onUseAnnotation, annotationDisabled = false, onUseContext, onReturnToReasoning, onReturnToQuestion, reasoningReturnDisabled = false, reasoningReturnHint, questionReturnDisabled = false, questionReturnHint, questionReturnLabel = '回到题目 ↑' }: {
   sessionId: string

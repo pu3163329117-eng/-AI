@@ -1,0 +1,27 @@
+# Manual one-shot only: do not enable or attach a timer/OnFailure to this unit.
+[Unit]
+Description=Explicit single beta alert delivery test
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=wenyan
+Group=wenyan
+WorkingDirectory=/opt/wenyan/app
+EnvironmentFile=/etc/wenyan/beta.env
+EnvironmentFile=-/etc/wenyan/ops-health.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/wenyan/venv/bin/python -m backend.scripts.beta_ops_health --test-alert
+UMask=0077
+TimeoutStartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/wenyan /var/backups/wenyan
+ReadWritePaths=/var/lib/wenyan-ops
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

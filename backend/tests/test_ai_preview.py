@@ -52,7 +52,7 @@ def context(monkeypatch):
     monkeypatch.setattr(ai_routes, "load_settings", lambda: SETTINGS)
     monkeypatch.setattr(ai_routes, "runtime", PreviewRuntime(lambda settings: DeepSeekProvider(settings, transport=httpx.MockTransport(handler))))
     app.dependency_overrides[get_db] = lambda: db
-    client = TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000))
+    client = TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000))
     try:
         yield client, db, record, calls
     finally:

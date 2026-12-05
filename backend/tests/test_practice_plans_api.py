@@ -95,7 +95,7 @@ def _remove_qa_lessons(*lesson_ids: str) -> None:
 
 
 def test_practice_plans_have_stable_profile_and_query_boundaries():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         missing = client.get("/api/v1/profiles/missing/practice-plans")
         assert missing.status_code == 404
         assert missing.json()["error"]["code"] == "PROFILE_NOT_FOUND"
@@ -110,7 +110,7 @@ def test_practice_plans_have_stable_profile_and_query_boundaries():
 
 
 def test_practice_plans_group_published_lessons_in_a_profile_stage_only():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         junior_profile = _profile(client, "JUNIOR")
         senior_profile = _profile(client, "SENIOR")
         marker = uuid4().hex[:10]

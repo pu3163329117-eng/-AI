@@ -29,7 +29,7 @@ def _completed_snapshot(index: int) -> dict:
 
 
 def test_achievements_zero_state_and_missing_profile():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         missing = client.get("/api/v1/profiles/missing/achievements")
         assert missing.status_code == 404
         assert missing.json()["error"]["code"] == "PROFILE_NOT_FOUND"
@@ -40,7 +40,7 @@ def test_achievements_zero_state_and_missing_profile():
         assert response.json() == {
             "achievements": [
                 {"id": "FIRST_COMPLETION", "label": "首次完成", "description": "完成 1 次完整的语境推理训练。", "unlocked": False, "current": 0, "target": 1},
-                {"id": "EVIDENCE_KEEPER", "label": "证据守护者", "description": "在判断前累计选出 3 条文本证据。", "unlocked": False, "current": 0, "target": 3},
+                {"id": "EVIDENCE_KEEPER", "label": "证据守护者", "description": "累计保存 3 处原文证据（记录行为，不代表理由审核通过）。", "unlocked": False, "current": 0, "target": 3},
                 {"id": "STEADY_READER", "label": "稳定阅读", "description": "连续 3 天完成学习训练。", "unlocked": False, "current": 0, "target": 3},
                 {"id": "PERSISTENT_READER", "label": "坚持阅读", "description": "累计完成 5 次完整训练。", "unlocked": False, "current": 0, "target": 5},
             ],
@@ -54,7 +54,7 @@ def test_achievements_zero_state_and_missing_profile():
 
 
 def test_achievements_use_real_sessions_events_streak_and_review_priority():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Wenyan-Training-Contract": "guided-v1"}) as client:
         profile_id = _create_profile(client, "成就记录")
         today = date.today()
         with SessionLocal() as db:
@@ -90,7 +90,7 @@ def test_achievements_use_real_sessions_events_streak_and_review_priority():
         payload = response.json()
         assert payload["achievements"] == [
             {"id": "FIRST_COMPLETION", "label": "首次完成", "description": "完成 1 次完整的语境推理训练。", "unlocked": True, "current": 5, "target": 1},
-            {"id": "EVIDENCE_KEEPER", "label": "证据守护者", "description": "在判断前累计选出 3 条文本证据。", "unlocked": True, "current": 3, "target": 3},
+            {"id": "EVIDENCE_KEEPER", "label": "证据守护者", "description": "累计保存 3 处原文证据（记录行为，不代表理由审核通过）。", "unlocked": True, "current": 3, "target": 3},
             {"id": "STEADY_READER", "label": "稳定阅读", "description": "连续 3 天完成学习训练。", "unlocked": True, "current": 3, "target": 3},
             {"id": "PERSISTENT_READER", "label": "坚持阅读", "description": "累计完成 5 次完整训练。", "unlocked": True, "current": 5, "target": 5},
         ]

@@ -137,7 +137,7 @@ export const profileApi = {
       body: JSON.stringify({ display_name: displayName, school_stage: schoolStage }),
     }),
   get: (profileId: string) => request<ProfileResponse>(`/api/v1/profiles/${profileId}`),
-  listSessions: (profileId: string) => request<ReviewSessionsResponse>(`/api/v1/profiles/${profileId}/sessions`),
+  listSessions: (profileId: string, unfinishedOnly = false) => request<ReviewSessionsResponse>(`/api/v1/profiles/${profileId}/sessions${unfinishedOnly ? '?unfinished_only=true' : ''}`),
   listMistakes: (profileId: string) => request<MistakesResponse>(`/api/v1/profiles/${profileId}/mistakes`),
   getLearningSummary: (profileId: string) => request<LearningSummaryResponse>(`/api/v1/profiles/${profileId}/learning-summary`),
   getDailyMission: (profileId: string) => request<DailyMissionResponse>(`/api/v1/profiles/${profileId}/daily-mission`),

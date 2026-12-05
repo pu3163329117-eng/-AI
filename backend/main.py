@@ -35,8 +35,10 @@ try:
     from backend.db.knowledge import knowledge_coverage, knowledge_lookup
     from backend.db.evidence_basis import resolve_annotation_basis
     from backend.db.observations import persist_observations
+    from backend.db.profile_dashboard import CN, study_events, dashboard_history
     from backend.domain.training import apply_command, initial_snapshot
     from backend.domain.reading_context import reading_context_for, validate_reading_context
+    from backend.domain.reading_library import reading_library_fields
     from backend.domain.editorial import content_fingerprint, review_readiness
     from backend.schemas import ContentVersionRequest, CreateAdminLessonRequest, CommandRequest, CreateProfileRequest, CreateSessionRequest, LessonContentRequest, ReviewAdminLessonRequest, UpdateAdminLessonRequest
 except ModuleNotFoundError:
@@ -48,8 +50,10 @@ except ModuleNotFoundError:
     from db.knowledge import knowledge_coverage, knowledge_lookup
     from db.evidence_basis import resolve_annotation_basis
     from db.observations import persist_observations
+    from db.profile_dashboard import CN, study_events, dashboard_history
     from domain.training import apply_command, initial_snapshot
     from domain.reading_context import reading_context_for, validate_reading_context
+    from domain.reading_library import reading_library_fields
     from domain.editorial import content_fingerprint, review_readiness
     from schemas import ContentVersionRequest, CreateAdminLessonRequest, CommandRequest, CreateProfileRequest, CreateSessionRequest, LessonContentRequest, ReviewAdminLessonRequest, UpdateAdminLessonRequest
 
@@ -82,6 +86,11 @@ app = FastAPI(title="文言·推理 API", version="0.1.0", lifespan=lifespan, de
 app.middleware('http')(security_headers)
 app.add_middleware(BetaConcurrencyLimit)
 app.include_router(auth_router)
+try:
+    from backend.training_round_routes import router as training_round_router
+except ModuleNotFoundError:
+    from training_round_routes import router as training_round_router
+app.include_router(training_round_router)
 try:
     from backend.experience_routes import router as experience_router
 except ModuleNotFoundError:
@@ -398,7 +407,8 @@ def _mistake_review_hint(variable: str, evidence: str | None) -> str:
     return f"先回到文中的关键证据，判断人物和动作关系，再解释“{variable}”在句中的意思。"
 
 
-def _mistakes_payload(db: Session, records: list[TrainingSession], events: list[TrainingEvent]) -> dict:
+def _mistakes_payload(db: Session, records: list[TrainingSession], events: list[TrainingEvent],
+                      due_events: dict | None = None, school_stage: str | None = None) -> dict:
     """Project WRONG_CONTEXT events into a deduplicated targeted-review list.
 
     Resolve the wrong attempt's stage, never the session's final display stage.
@@ -444,11 +454,15 @@ def _mistakes_payload(db: Session, records: list[TrainingSession], events: list[
         for lesson in db.scalars(select(Lesson).where(Lesson.id.in_(lesson_ids))).all()
     } if lesson_ids else {}
 
-    grouped: dict[tuple[str, str], dict] = {}
+    grouped = {}
+    current_versions = {}
     for event in events:
         if event.type != "training.attempt_evaluated" or not isinstance(event.payload, dict):
             continue
         if event.payload.get("label") != "WRONG_CONTEXT":
+            continue
+        event_key = (event.session_id, event.sequence_no)
+        if due_events is not None and event_key not in due_events:
             continue
         record = records_by_id.get(event.session_id)
         if record is None or not isinstance(record.snapshot, dict):
@@ -474,7 +488,15 @@ def _mistakes_payload(db: Session, records: list[TrainingSession], events: list[
         source = source or "历史错答语境未完整保存"
         passage = passage or "该次错答的原文或阶段未完整保存，请回看历史训练核对。"
         review_hint = _mistake_review_hint(variable, evidence) if context else "这条历史错答的语境归属待核对，不将当前题文或新版课程当作当时的错答原文。"
-        key = (lesson_id, variable)
+        key = (lesson_id, variable) if due_events is None else event_key
+        due_fields = {}
+        if due_events is not None:
+            version = lesson_meta.get("content_version")
+            if lesson_id not in current_versions and lesson and lesson.status == "PUBLISHED" and lesson.school_stage == school_stage:
+                authored = _editorial_content_rows(db, lesson)
+                frozen = {stage: {**part, "reading_context": reading_context_for(part)} for stage, part in authored.items()}
+                current_versions[lesson_id] = _editorial_hash(db, lesson, frozen)[:12]
+            due_fields = {**due_events[event_key], "canPractice": bool(version and version == current_versions.get(lesson_id))}
         latest_at = event.created_at
         utc_at = latest_at.replace(tzinfo=timezone.utc) if latest_at and latest_at.tzinfo is None else latest_at
         latest_order = (utc_at.timestamp() if utc_at else 0, event.session_id, event.sequence_no)
@@ -490,6 +512,7 @@ def _mistakes_payload(db: Session, records: list[TrainingSession], events: list[
                 "latest_attempt_at": latest_at,
                 "review_hint": review_hint,
                 "_latest_order": latest_order,
+                **due_fields,
             }
             continue
 
@@ -524,6 +547,7 @@ def _mistakes_payload(db: Session, records: list[TrainingSession], events: list[
                 "wrong_attempts": item["wrong_attempts"],
                 "latest_attempt_at": item["latest_attempt_at"].isoformat() if item["latest_attempt_at"] else None,
                 "review_hint": item["review_hint"],
+                **({name: item[name] for name in ("dueOn", "sessionId", "canPractice")} if due_events is not None else {}),
             }
             for item in mistakes
         ]
@@ -777,10 +801,18 @@ def health() -> dict:
 
 
 @app.get(f"{API_PREFIX}/lessons")
-def list_lessons(db: DbSession, school_stage: str | None = Query(default=None, pattern="^(JUNIOR|SENIOR)$")) -> dict:
+def list_lessons(db: DbSession, school_stage: str | None = Query(default=None, pattern="^(JUNIOR|SENIOR)$"), reading_library: bool = False) -> dict:
     statement = select(Lesson).where(Lesson.status == "PUBLISHED").order_by(Lesson.school_stage.asc(), Lesson.level_order.asc())
     if school_stage:
         statement = statement.where(Lesson.school_stage == school_stage)
+    if reading_library:
+        catalogue = statement.add_columns(LessonContent.payload).outerjoin(
+            LessonContent, (LessonContent.lesson_id == Lesson.id) & (LessonContent.stage == "CORE")
+        )
+        return {"lessons": [
+            {**_lesson_payload(lesson), **reading_library_fields(core, lesson.reasoning_points)}
+            for lesson, core in db.execute(catalogue)
+        ]}
     return {"lessons": [_lesson_payload(lesson) for lesson in db.scalars(statement).all()]}
 
 
@@ -923,7 +955,7 @@ def get_profile(profile_id: str, db: DbSession) -> dict:
 
 
 @app.get(f"{API_PREFIX}/profiles/{{profile_id}}/learning-summary")
-def get_learning_summary(profile_id: str, db: DbSession) -> dict:
+def get_learning_summary(profile_id: str, db: DbSession, dashboard: bool = False) -> dict:
     """Return the P1 dashboard aggregate for one learner profile."""
     profile = db.get(LearnerProfile, profile_id)
     if not profile:
@@ -935,7 +967,16 @@ def get_learning_summary(profile_id: str, db: DbSession) -> dict:
         if session_ids
         else []
     )
-    return {"summary": _learning_summary(profile, records, events)}
+    result = {"summary": _learning_summary(profile, records, events)}
+    if dashboard:
+        due_events, metrics = study_events(records, events, datetime.now(CN).date())
+        due = _mistakes_payload(db, records, events, due_events, profile.school_stage)["mistakes"]
+        result["dashboard"] = {
+            "profileId": profile_id, **metrics, **dashboard_history(db, profile_id, records, events, _review_session_payload),
+            "mistakeCount": len(_mistakes_payload(db, records, events)["mistakes"]),
+            "due": sorted(due, key=lambda row: (row["dueOn"], row["lesson_id"], row["sessionId"])),
+        }
+    return result
 
 
 @app.get(f"{API_PREFIX}/profiles/{{profile_id}}/daily-mission")
@@ -986,7 +1027,7 @@ def get_achievements(profile_id: str, db: DbSession) -> dict:
 
 
 @app.get(f"{API_PREFIX}/profiles/{{profile_id}}/mistakes")
-def get_mistakes(profile_id: str, db: DbSession) -> dict:
+def get_mistakes(profile_id: str, db: DbSession, due_only: bool = False) -> dict:
     """Return a compact, evidence-led mistake bank for targeted review."""
     profile = db.get(LearnerProfile, profile_id)
     if not profile:
@@ -998,19 +1039,23 @@ def get_mistakes(profile_id: str, db: DbSession) -> dict:
         if session_ids
         else []
     )
+    if due_only:
+        due_events, _ = study_events(records, events, datetime.now(CN).date())
+        due = _mistakes_payload(db, records, events, due_events, profile.school_stage)["mistakes"]
+        return {"mistakes": sorted(due, key=lambda row: (row["dueOn"], row["lesson_id"], row["sessionId"]))}
     return _mistakes_payload(db, records, events)
 
 
 @app.get(f"{API_PREFIX}/profiles/{{profile_id}}/sessions")
-def list_profile_sessions(profile_id: str, db: DbSession) -> dict:
+def list_profile_sessions(profile_id: str, db: DbSession, unfinished_only: bool = False) -> dict:
     if not db.get(LearnerProfile, profile_id):
         raise HTTPException(status_code=404, detail={"code": "PROFILE_NOT_FOUND"})
-    records = db.scalars(
-        select(TrainingSession)
-        .where(TrainingSession.profile_id == profile_id)
-        .order_by(TrainingSession.updated_at.desc())
-        .limit(20)
-    ).all()
+    query = select(TrainingSession).where(TrainingSession.profile_id == profile_id)
+    if unfinished_only:
+        # An older unfinished lesson may fall outside the recent-history window.
+        query = query.where(TrainingSession.snapshot["completed"].as_boolean().is_(False))
+    records = db.scalars(query.order_by(TrainingSession.updated_at.desc(), TrainingSession.id.desc())
+                         .limit(1 if unfinished_only else 20)).all()
     return {"sessions": [_review_session_payload(record) for record in records]}
 
 
@@ -1042,10 +1087,16 @@ def create_session(request: CreateSessionRequest, db: DbSession) -> dict:
 
 
 @app.get(f"{API_PREFIX}/training/sessions/{{session_id}}", dependencies=[Depends(require_guided_training_contract)])
-def get_session(session_id: str, db: DbSession) -> dict:
+def get_session(session_id: str, db: DbSession, question_review: bool = False) -> dict:
     record = db.get(TrainingSession, session_id)
     if not record:
         raise HTTPException(status_code=404, detail={"code": "SESSION_NOT_FOUND"})
+    if question_review:
+        try:
+            from backend.db.question_review import question_review_for
+        except ModuleNotFoundError:
+            from db.question_review import question_review_for
+        return {"question_review": question_review_for(db, record)}
     return student_response({"session": record.snapshot})
 
 
@@ -1095,6 +1146,12 @@ def command(
         raise HTTPException(status_code=404, detail={"code": "SESSION_NOT_FOUND"})
     if request.expected_state_version != record.state_version:
         raise HTTPException(status_code=409, detail={"code": "VERSION_CONFLICT", "current_state_version": record.state_version})
+
+    try:
+        from backend.db.training_rounds import assert_round_session_current
+    except ModuleNotFoundError:
+        from db.training_rounds import assert_round_session_current
+    assert_round_session_current(db, session_id)
 
     try:
         annotation = resolve_annotation_basis(db, record.snapshot, request.payload) if request.type == "SAVE_REASONING" and request.payload.get("basis_kind") == "ANNOTATION" else None
