@@ -1064,6 +1064,20 @@ def create_session(request: CreateSessionRequest, db: DbSession) -> dict:
     profile = db.get(LearnerProfile, request.profile_id)
     if not profile:
         raise HTTPException(status_code=404, detail={"code": "PROFILE_NOT_FOUND"})
+    # The first reading is ordinary published practice, not a calibrated recommendation.
+    # A server-owned UUIDv5 reserves exactly one session per profile. Other starts
+    # still use UUIDv4. The primary key makes an uncertain retry / competing tab
+    # return the same frozen session. Authorization still comes from the route.
+    guide_id = None
+    if request.entry == "FIRST_READING":
+        if request.lesson_id is not None:
+            raise HTTPException(status_code=422, detail={"code": "FIRST_READING_SELECTS_OWN_LESSON"})
+        guide_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "urn:wenyan:first-reading:v1:" + profile.id))
+        existing = db.get(TrainingSession, guide_id)
+        if existing is not None:
+            if existing.profile_id != profile.id:
+                raise HTTPException(status_code=409, detail={"code": "FIRST_READING_CONFLICT"})
+            return _session_payload(existing)
     if request.lesson_id:
         lesson = db.get(Lesson, request.lesson_id)
         if not lesson or lesson.status != "PUBLISHED":
@@ -1081,8 +1095,17 @@ def create_session(request: CreateSessionRequest, db: DbSession) -> dict:
     snapshot = initial_snapshot(_lesson_content(db, lesson, frozen), _lesson_snapshot_meta(db, lesson, frozen))
     snapshot["profile_id"] = profile.id
     record = TrainingSession(profile_id=profile.id, lesson_id=lesson.id, state_version=snapshot["state_version"], snapshot=snapshot)
+    if guide_id is not None:
+        record.id = guide_id
     db.add(record)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.get(TrainingSession, guide_id) if guide_id is not None else None
+        if existing is not None and existing.profile_id == request.profile_id:
+            return _session_payload(existing)
+        raise
     return _session_payload(record)
 
 

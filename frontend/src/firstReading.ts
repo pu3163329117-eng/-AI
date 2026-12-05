@@ -2,10 +2,11 @@
 import { experienceTourApi } from './experienceTour'
 import type { TourStep } from './experienceTour'
 import { learningPathApi } from './learningPathApi'
+import { startFirstReading } from './firstReadingApi'
 import type { Lesson } from './types'
 
 export type FirstReadingRecord =
-  | { phase: 'plan' | 'done' }
+  | { phase: 'plan' | 'start' | 'done' }
   | { phase: 'finish'; id?: string }
   | { phase: 'task' | 'training'; id: string }
 
@@ -15,7 +16,7 @@ export function loadGuideRecord(profileId: string): FirstReadingRecord | null {
   const raw = localStorage.getItem(guideStorageKey(profileId))
   if (!raw) return null
   const item = JSON.parse(raw)
-  if (item && ['plan', 'done'].includes(item.phase)) return { phase: item.phase }
+  if (item && ['plan', 'start', 'done'].includes(item.phase)) return { phase: item.phase }
   if (item?.phase === 'finish' && (item.id === undefined || (typeof item.id === 'string' && item.id.trim()))) {
     return { phase: 'finish', id: item.id }
   }
@@ -50,35 +51,37 @@ export async function completeGuide(profileId: string, account: boolean, active:
   return true
 }
 
-// Mutating calls below only run after the student presses Start or explicitly reconciles a pending start.
-// The existing service scopes receipts to profile and operation. Stable keys also cover reloads and two tabs.
+// A legacy start whose response was lost must be reconciled on its original task.
+// New first readings use the same published, stage-scoped catalogue as ordinary practice.
 export async function launchGuide(profileId: string, lessons: Lesson[], active: () => boolean): Promise<string | null> {
   if (!active()) return null
   const prior = loadGuideRecord(profileId)
   if (prior?.phase === 'training') return prior.id
   if (prior?.phase === 'done' || prior?.phase === 'finish') return null
-  let taskId = prior?.phase === 'task' ? prior.id : null
-  if (!taskId) {
-    let plan = await learningPathApi.recommendations(profileId)
-    if (!active()) return null
-    if (!plan) {
-      storeGuideRecord(profileId, { phase: 'plan' })
-      await learningPathApi.generate(profileId, null, 'first-reading-v1-plan', true)
+  if (prior?.phase === 'task') {
+    try {
+      const result = await learningPathApi.start(profileId, prior.id, 'first-reading-v1-start-' + prior.id)
       if (!active()) return null
-      // An idempotent receipt can predate a later plan edit. Always select from the current plan.
-      plan = await learningPathApi.recommendations(profileId)
+      if (result.session.profile_id !== profileId || result.task.id !== prior.id
+        || !lessons.some(lesson => lesson.id === result.task.lesson_id)) throw new Error('入门题回执与当前档案不符')
+      storeGuideRecord(profileId, { phase: 'training', id: result.session_id })
+      return result.session_id
+    } catch (error) {
       if (!active()) return null
+      if (!(error instanceof Error) || error.message !== 'RECOMMENDATION_TASK_NOT_FOUND') throw error
     }
-    const task = plan?.tasks.find(item =>
-      (item.status === 'READY' || item.status === 'IN_PROGRESS') && lessons.some(lesson => lesson.id === item.lesson_id))
-    if (!task) { storeGuideRecord(profileId, null); return null }
-    taskId = task.id
-    storeGuideRecord(profileId, { phase: 'task', id: taskId })
   }
-  const result = await learningPathApi.start(profileId, taskId, 'first-reading-v1-start-' + taskId)
-  if (!active()) return null
-  if (result.session.profile_id !== profileId || result.task.id !== taskId
-    || !lessons.some(lesson => lesson.id === result.task.lesson_id)) throw new Error('入门题回执与当前档案不符')
-  storeGuideRecord(profileId, { phase: 'training', id: result.session_id })
-  return result.session_id
+  storeGuideRecord(profileId, { phase: 'start' })
+  try {
+    const id = await startFirstReading(profileId)
+    if (!active()) return null
+    storeGuideRecord(profileId, { phase: 'training', id })
+    return id
+  } catch (error) {
+    if (active() && error instanceof Error && error.message === 'NEXT_LESSON_NOT_FOUND') {
+      storeGuideRecord(profileId, null)
+      return null
+    }
+    throw error
+  }
 }

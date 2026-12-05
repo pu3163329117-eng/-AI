@@ -259,3 +259,73 @@ def test_route_audit_rejects_hidden_included_router():
     candidate.include_router(router)
     with pytest.raises(AssertionError, match='hidden from schema'):
         assert_api_structure_matches_openapi(candidate)
+
+@pytest.mark.parametrize("stage", ["JUNIOR", "SENIOR"])
+def test_first_reading_uses_published_stage_practice_without_a_calibrated_queue(beta, stage):
+    from backend.db.seed import seed_lessons
+    from backend.db.learning_path_models import RecommendationPlan
+    from backend.db.models import Lesson
+    client, db, *_ = beta
+    db.get(LearnerProfile, "profile-a").school_stage = stage
+    seed_lessons(db)
+    db.commit()
+    endpoint = "/api/v1/training/sessions"
+    headers = {"X-Wenyan-Training-Contract":"guided-v1"}
+    body = {"profile_id":"profile-a","entry":"FIRST_READING"}
+    assert client.post(endpoint, json={**body, "profile_id":"profile-b"}, headers=headers).status_code == 404
+    assert client.post(endpoint, json=body, headers={**headers, "X-CSRF-Token":""}).status_code == 403
+    assert client.post(endpoint, json={**body, "lesson_id":"other"}, headers=headers).status_code == 422
+    first = client.post(endpoint, json=body, headers=headers)
+    assert first.status_code == 201, first.json()
+    data = first.json()
+    assert data["session"]["profile_id"] == "profile-a"
+    lesson_id = data["session"]["lesson"]["id"]
+    assert db.get(Lesson,lesson_id).status == "PUBLISHED"
+    assert db.get(Lesson,lesson_id).school_stage == stage
+    assert not db.scalars(select(RecommendationPlan)).all()
+    # Even if the live catalogue changes after an uncertain first start, retry
+    # returns its original frozen session. It must not start another lesson.
+    for lesson in db.scalars(select(Lesson).where(Lesson.school_stage == stage)):
+        lesson.status = "DRAFT"
+    db.commit()
+    assert client.post(endpoint,json=body,headers=headers).json() == data
+    assert len(db.scalars(select(TrainingSession).where(TrainingSession.profile_id=="profile-a")).all()) == 1
+    # A new owner in the same stage cannot fall through to a different stage.
+    identity = beta[3]
+    identity.id = "new-user"
+    new = client.post('/api/v1/profiles', json={'display_name':'Guide empty', 'school_stage':stage})
+    assert new.status_code == 201
+    response = client.post(endpoint,json={**body, "profile_id":new.json()["profile"]["id"]},headers=headers)
+    assert response.status_code == 404 and response.json()["error"]["code"] == "NEXT_LESSON_NOT_FOUND"
+
+def test_two_simultaneous_first_readings_commit_one_frozen_session(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from sqlalchemy import event
+    from backend.db.seed import seed_lessons
+    from backend.main import create_session
+    from backend.schemas import CreateSessionRequest
+
+    engine = create_engine("sqlite:///" + (tmp_path / "guide-race.sqlite3").as_posix(),
+                           connect_args={"check_same_thread": False, "timeout": 15})
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    try:
+        Base.metadata.create_all(engine)
+        with sessions() as db:
+            db.add(LearnerProfile(id="race", display_name="Synthetic", school_stage="JUNIOR"))
+            seed_lessons(db)
+            db.commit()
+        ready = Barrier(2, timeout=10)
+
+        def start(_):
+            with sessions() as db:
+                event.listen(db, "before_flush", lambda *_args: ready.wait(), once=True)
+                return create_session(CreateSessionRequest(profile_id="race", entry="FIRST_READING"), db)
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            first, second = workers.map(start, range(2))
+        assert first == second
+        with sessions() as db:
+            assert len(db.scalars(select(TrainingSession)).all()) == 1
+    finally:
+        engine.dispose()

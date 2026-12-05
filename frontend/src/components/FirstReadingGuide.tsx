@@ -21,8 +21,8 @@ export function FirstReadingGuide({
   onStart, onSkip, busy = false, error, unavailable = false, onRecheck, lessonTitle,
 }: FirstReadingGuideProps) {
   const titleId = useId()
-  const primaryAction = onRecheck ?? (unavailable ? onSkip : onStart)
-  const primaryLabel = onRecheck ? '重新核对进度' : unavailable ? '跳过引导' : '开始第一题'
+  const primaryAction = onRecheck ?? onStart
+  const primaryLabel = onRecheck ? '重新核对进度' : unavailable ? '重新查找入门题' : '开始第一题'
 
   return (
     <main className="first-reading-guide" aria-labelledby={titleId}>
@@ -39,9 +39,9 @@ export function FirstReadingGuide({
         ))}
       </ol>
       {error && <p className="first-reading-guide__notice" role="alert">{error}</p>}
-      {!error && unavailable && !onRecheck && <p className="first-reading-guide__notice">当前学段暂时没有可用的入门题。你可以先去看看其他练习。</p>}
+      {!error && unavailable && !onRecheck && <p className="first-reading-guide__notice">当前学段暂时没有可开始的课程，稍后可以重新查找。</p>}
       {onRecheck && !error && <p className="first-reading-guide__notice">上次操作的结果还未确认，请先核对进度。</p>}
-      {!unavailable && !onRecheck && !error && <p className="first-reading-guide__route">如果还没有学习路线，开始时会按你的学段生成。</p>}
+      {!unavailable && !onRecheck && !error && <p className="first-reading-guide__route">从本学段已发布的课程开始，无需先做能力试测。</p>}
       <div className="first-reading-guide__actions">
         <button type="button" className="button button-primary" onClick={primaryAction} disabled={busy}>{primaryLabel}</button>
         {!unavailable && !onRecheck && <button type="button" className="first-reading-guide__skip" onClick={onSkip} disabled={busy}>跳过引导</button>}

@@ -38,7 +38,7 @@ export function FirstReadingGate({ profileId, account, existing, waiting, lesson
       if (account && !done && local?.phase === 'done') storeGuideRecord(profileId, null)
       if (done || local?.phase === 'training') setScreen('home')
       else if (local?.phase === 'finish') setScreen('finish-error')
-      else if (local?.phase === 'plan' || local?.phase === 'task') setScreen('start-error')
+      else if (local?.phase === 'plan' || local?.phase === 'start' || local?.phase === 'task') setScreen('start-error')
       else setScreen('guide')
     }
     void read().catch(() => {
@@ -60,15 +60,10 @@ export function FirstReadingGate({ profileId, account, existing, waiting, lesson
         if (id) onOpen(id)
         else { setUnavailable(true); setScreen('guide') }
       }
-    } catch (failure) {
+    } catch {
       if (!active()) return
-      if (!finish && failure instanceof Error && ['RECOMMENDATION_TASK_UNAVAILABLE', 'RECOMMENDATION_TASK_NOT_FOUND', 'RECOMMENDATION_DISABLED'].includes(failure.message)) {
-        storeGuideRecord(profileId, null); setUnavailable(true); setScreen('guide')
-        setError('入门题已更新，当前任务暂不可开始。可以跳过引导，去今日学习。')
-      } else {
-        setScreen(finish ? 'finish-error' : 'start-error')
-        setError(finish ? '导览进度尚未确认，请重新核对。' : '入门题暂未确认。请核对刚才的操作，以找回同一次练习。')
-      }
+      setScreen(finish ? 'finish-error' : 'start-error')
+      setError(finish ? '导览进度尚未确认，请重新核对。' : '入门题暂未确认。请核对刚才的操作，以找回同一次练习。')
     } finally { lock.current = false; if (active()) setBusy(false) }
   }
 
@@ -76,7 +71,7 @@ export function FirstReadingGate({ profileId, account, existing, waiting, lesson
   const recover = screen === 'start-error' || screen === 'finish-error'
   const home = screen === 'home' || (existing && !recover && !busy)
   return <>{!home && (screen === 'loading' || waiting ? <main className="loading-page" role="status">正在读取学习进度…</main> :
-    <FirstReadingGuide busy={busy} unavailable={unavailable || lessons.length === 0} error={error}
+    <FirstReadingGuide busy={busy} unavailable={unavailable} error={error}
       onStart={() => void act(false)} onSkip={() => void act(true)}
       onRecheck={screen === 'read-error' ? () => setAttempt(value => value + 1)
         : recover ? () => void act(screen === 'finish-error') : undefined} />)}
