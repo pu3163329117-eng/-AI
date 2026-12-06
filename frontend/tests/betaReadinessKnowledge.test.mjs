@@ -42,8 +42,8 @@ test('main and related meanings show draft/citation gaps and relation is only a 
   const ui = host()
   try {
     ui.flush(); const tree = await ui.settle(), value = text(tree)
-    assert.equal((value.match(/整理草稿 · 待教研核对/g) ?? []).length, 2)
-    for (const label of ['释义出处尚未提供', '来源链接缺失或不可用', '同义项键候选 · 待人工对照', '不代表已由人工判定同义', '原典链接也不能替代释义出处']) assert.ok(value.includes(label), label)
+    assert.equal((value.match(/草稿 · 释义还在核对/g) ?? []).length, 2)
+    for (const label of ['释义出处尚未提供', '来源链接缺失或不可用', '意思可能相近 · 待人工核对', '仍需人工核对', '要查这个解释的来源，请看「注释依据」']) assert.ok(value.includes(label), label)
     assert.doesNotMatch(value, /同义项例证|教师已审核|权威释义/)
     assert.equal(all(tree).filter(node => node.type === 'a').length, 1)
     assert.equal(all(tree).some(node => ['input', 'textarea'].includes(node.type)), false)
@@ -73,7 +73,7 @@ test('legacy absent status and unknown status remain unknown; Python Unicode bla
     const ui = host()
     try {
       ui.flush(); const value = text(await ui.settle())
-      assert.match(value, /审校状态未提供 · 待核对/)
+      assert.match(value, /这条释义是否核对过，暂时没有记录/)
       assert.equal((value.match(/释义出处尚未提供/g) ?? []).length, 2)
       assert.doesNotMatch(value, /v-1|本地署名记录（身份未认证）/)
     } finally { ui.dispose() }
@@ -87,7 +87,7 @@ test('missing lookup, unavailable versions and pending gloss remain separate wit
     try {
       ui.flush(); const value = text(await ui.settle())
       assert.ok(value.includes(status === 'PENDING' ? '释义尚未补齐' : '历史原文版本尚未建库'))
-      assert.doesNotMatch(value, /借助|借出|整理草稿/)
+      assert.doesNotMatch(value, /借助|借出|草稿 · 释义还在核对/)
     } finally { ui.dispose() }
   }
 })

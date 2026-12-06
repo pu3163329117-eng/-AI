@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import ts from 'typescript'
+import { restoreStudentCopy } from './helpers/studentCopyBaseline.mjs'
 
 const source = path => readFile(new URL(`../src/${path}`, import.meta.url), 'utf8')
 const dataUrl = value => `data:text/javascript;base64,${Buffer.from(value).toString('base64')}`
@@ -52,7 +53,7 @@ for (const [name, expected] of [['AbilityProfilePanel', '2b7ca71e00ea2152a85bba8
   test(`${name}: only the new scoped stylesheet import differs from the public baseline`, async () => {
     const actual = await source(`components/${name}.tsx`)
     assert.equal((actual.match(/import '\.\/inkroomAbilityRecall\.css'/g) ?? []).length, 1)
-    const original = actual.replace(/^import '\.\/inkroomAbilityRecall\.css'\r?\n/m, '').replaceAll('\r\n', '\n')
+    const original = restoreStudentCopy(`components/${name}.tsx`, actual).replace(/^import '\.\/inkroomAbilityRecall\.css'\r?\n/m, '').replaceAll('\r\n', '\n')
     assert.equal(createHash('sha256').update(original).digest('hex'), expected, 'all JSX, handlers, identities and network logic must remain byte-identical')
   })
 }
@@ -82,7 +83,7 @@ test('ability retains exact supplied scores while unmeasured translation and tra
   const record = ability(); record.dimensions.vocabulary = { score: 75, presented_count: 4, answered_count: 4, correct_count: 3, source_assessment_id: 'synthetic-assessment' }
   globalThis.__inkroomAbilityRead = async () => record
   const element = AbilityProfilePanel({ profileId: 'synthetic-profile' }), run = host(() => element.type(element.props))
-  try { run.flush(); const tree = await run.settle(); const meters = all(tree).filter(node => node.type === 'meter'); assert.deepEqual(meters.map(node => node.props.value), [75]); assert.match(text(tree), /75\.0 分/); assert.match(text(tree), /翻译与独立迁移尚无本轮合格测量，保持待评估/) } finally { run.dispose() }
+  try { run.flush(); const tree = await run.settle(); const meters = all(tree).filter(node => node.type === 'meter'); assert.deepEqual(meters.map(node => node.props.value), [75]); assert.match(text(tree), /75\.0 分/); assert.match(text(tree), /这次试测还不能判断你的翻译能力/) } finally { run.dispose() }
 })
 
 test('ability identity remount and abort prevent a late old-account read from writing state', async () => {
@@ -112,7 +113,7 @@ test('recall disclosure and real lesson callback are retained; busy prevents sta
   try {
     let tree = run.flush(); assert.equal(text(tree).includes('回看线索'), false); click(button(tree, '正在进入… →')); assert.deepEqual(started, [])
     const reveal = button(tree, '回忆后，查看提示 +'); const id = reveal.props['aria-controls']; assert.equal(reveal.props['aria-expanded'], false); click(reveal)
-    tree = run.flush(); assert.equal(button(tree, '收起回看提示 −').props['aria-controls'], id); assert.match(text(tree), /这道题暂未配置回看提示/)
+    tree = run.flush(); assert.equal(button(tree, '收起回看提示 −').props['aria-controls'], id); assert.match(text(tree), /这道题还没有提示/)
     props.busy = false; element = cards(board.flush())[0]; tree = run.flush(); click(button(tree, '回到语境重练 →')); assert.deepEqual(started, ['lesson-1'])
     click(button(tree, '收起回看提示 −')); assert.equal(text(run.flush()).includes('这道题暂未配置'), false)
   } finally { run.dispose(); board.dispose() }

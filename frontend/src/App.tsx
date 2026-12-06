@@ -67,7 +67,7 @@ function OnboardingPage({ busy, locked, draft, error, onCreate, inviteMode = fal
         <ol className="getting-started-steps" aria-label="开始学习的三个步骤">
           <li><b>填写昵称和学习阶段</b><span>不用填写真实姓名。</span></li>
           <li><b>查看推荐文章</b><span>按所选初中或高中阶段展示课程。</span></li>
-          <li><b>开始今日关卡</b><span>先读原文，尝试判断，再找依据。</span></li>
+          <li><b>开始今天的练习</b><span>先读原文，尝试判断，再找依据。</span></li>
         </ol>
         <p>{inviteMode ? '学习档案将关联到当前登录账号。使用昵称即可，请勿填写真实姓名或其他敏感信息。' : '档案保存在本机学习服务中，这个浏览器会记住你的入口。目前处于本地免登录模式，不适合直接公开到互联网。'}</p>
       </section>
@@ -130,19 +130,19 @@ function LearningReportPage({
     return <section className="learning-report-page report-state" role="alert"><p className="eyebrow">学习进度</p><h2>报告暂时<br />还没准备好。</h2><p className="intro">{errorMessage(error)} 已确认的记录仍保留，可以重新读取。</p><button className="button button-primary" onClick={onRetry}>重新读取 <span aria-hidden="true">→</span></button></section>
   }
   if (!summary || (summary.completed_sessions === 0 && summary.completed_lessons === 0 && summary.total_points === 0)) {
-    return <section className="learning-report-page report-state"><p className="eyebrow">学习进度</p><h2>先完成一关，<br />再看见你的路径。</h2><p className="intro">每次完成训练后，这里会记录学习积分、连续学习天数，以及下一步值得回看的推理能力。</p><button className="button button-primary" onClick={onStart}>去首页选择第一关 <span aria-hidden="true">→</span></button></section>
+    return <section className="learning-report-page report-state"><p className="eyebrow">学习进度</p><h2>完成一次练习后，<br />在这里看进度。</h2><p className="intro">每次完成训练后，这里会记录学习积分、连续学习天数，以及下一步值得回看的推理能力。</p><button className="button button-primary" onClick={onStart}>去首页开始练习 <span aria-hidden="true">→</span></button></section>
   }
 
   return (
     <section className="learning-report-page">
       <header className="report-heading">
-        <div><p className="eyebrow">学习进度</p><h2>把每一次判断，<br />看成一条路径。</h2><p>这不是排名，而是你在文言语境中留下的证据、回溯与迁移记录。</p></div>
+        <div><p className="eyebrow">学习进度</p><h2>我的学习进度</h2><p>查看完成了多少练习、连续学了几天，以及接下来可以复习什么。</p></div>
         <aside className="report-streak" aria-label={`已连续学习 ${summary.current_streak_days} 天`}><b>{summary.current_streak_days}</b><span>连续学习<br />天</span></aside>
       </header>
 
       <section className="report-totals" aria-label="学习总览">
         <article><span>学习积分</span><strong>{summary.total_points}</strong><small>来自完成训练</small></article>
-        <article><span>完成关卡</span><strong>{summary.completed_lessons}</strong><small>已经走完的课程</small></article>
+        <article><span>已完成练习</span><strong>{summary.completed_lessons}</strong><small>已做完的课程</small></article>
         <article><span>完成训练</span><strong>{summary.completed_sessions}</strong><small>包含重复复习</small></article>
       </section>
 
@@ -232,7 +232,7 @@ function ReviewPage({
       <header className="waterink-page-heading">
       <p className="eyebrow">复习</p>
       <h1>把走过的推理，<br />再走一遍。</h1>
-      <p className="intro">错过的判断会留在错题本里；未完成的关卡也能从原处继续。每一次重练，都回到具体的语境和证据。</p>
+      <p className="intro">点错题可以重练。上次没做完的练习，也可以从原处继续。</p>
       </header>
 
       <section className="mistake-bank" aria-labelledby="mistake-bank-title">
@@ -653,13 +653,13 @@ function SkillsPage({ summary, loading, error, onRetry, onStart }: {
     <main className="skills-page">
       <header className="waterink-page-heading">
       <p className="eyebrow">能力地图</p>
-      <h1>把每一次判断，<br />留下可回看的路径。</h1>
-      <p className="intro">这里展示实际作答事件中的词义判断记录，不再按完成关卡数推算能力。判断正确率不等同于完整推理能力测评。</p>
+      <h1>我在哪些题上容易选错？</h1>
+      <p className="intro">按题型查看你选对词义的比例。作答次数少时，可以先多练几题。</p>
       </header>
       <section className="skill-list" aria-label="当前能力">
         {loading ? <p role="status">正在读取实际判断记录…</p> : error ? <div role="alert"><p>判断记录暂时未能读取。</p><button className="text-button" onClick={onRetry}>重新读取</button></div> : skills.length === 0 ? <div className="catalog-state"><b>还没有足够的判断记录。</b><p>完成作答后，这里会逐项显示真实样本，不把未知能力显示成零分。</p></div> : skills.map(skill => (
           <article className="skill-row" key={skill.label}>
-            <div><strong>{skill.label}</strong><p>{skill.attempts} 次判断记录{skill.attempts < 5 ? ' · 样本较少，仅供回看' : ' · 建议结合证据与迁移表现回看'}</p></div>
+            <div><strong>{skill.label}</strong><p>{skill.attempts} 次判断记录{skill.attempts < 5 ? ' · 样本较少，仅供回看' : ' · 可以再看看当时选的原句，以及同一个词换到另一篇时的意思'}</p></div>
             <div className="meter" aria-label={`${skill.label} 判断正确率 ${normalizedAccuracy(skill.accuracy)}%`}><i style={{ width: `${normalizedAccuracy(skill.accuracy)}%` }} /></div>
             <b>{normalizedAccuracy(skill.accuracy)}<small>%</small></b>
           </article>
@@ -1260,11 +1260,12 @@ function LearningApp({ auth, onLogout }: { auth: AuthSession; onLogout: () => Pr
       activeSession={reviewSessions.find(item => !item.completed) ?? null} historyLoading={reviewsLoading} historyError={reviewError} onRetryHistory={() => setReviewReadAttempt(value => value + 1)} inkMotion={inkMotion} profile={profile} lessons={lessons} loading={lessonsLoading} catalogError={lessonsError} onRetry={() => void loadLessons(profile.school_stage)} onStart={start} onAssessment={() => navigate('assessment')} onPractice={() => navigate('practice')} onStartSession={id => setPage('training', id)} onRiskChange={onExitRiskChange} isStarting={busy} error={error} mission={dailyMission} missionLoading={missionLoading} missionError={missionError} />}
     {page === 'assessment' && <AssessmentPage profileId={profile?.id ?? null} onCreateProfile={() => setPage('onboarding')} onHome={() => navigate('home')} onRiskChange={onExitRiskChange} />}
     {page === 'skills' && profile && <SkillsPage summary={learningSummary} loading={summaryLoading} error={summaryError} onRetry={() => void loadLearningSummary(profile.id)} onStart={() => navigate('home')} />}
-    {page === 'practice' && profile && <ReadingLibrary key={profile.id} schoolStage={profile.school_stage} onStartLesson={start} starting={busy} startError={error} inkMotion={inkMotion}>
+    {page === 'practice' && profile && <ReadingLibrary key={profile.id} profileId={profile.id} schoolStage={profile.school_stage} onStartLesson={start} starting={busy} startError={error} inkMotion={inkMotion}>
       <SpecializedPracticePage inkMotion={inkMotion} plans={practicePlans} groupBy={practiceGroupBy} loading={practiceLoading} error={practiceError} startingLesson={busy} startError={error} onGroupByChange={setPracticeGroupBy} onRetry={() => void loadPracticePlans(profile.id, practiceGroupBy)} onStartLesson={start} />
     </ReadingLibrary>}
     {page === 'review' && profile && <ReviewPage key={profile.id} sessions={reviewSessions} loading={reviewsLoading} error={reviewError} mistakes={mistakes} mistakesLoading={mistakesLoading} mistakesError={mistakesError} startingLesson={busy} startError={error} onOpen={openReviewSession} onRetryMistakes={() => void loadMistakes(profile.id)} onRetrySessions={() => setReviewReadAttempt(value => value + 1)} onStartLesson={start} />}
     {page === 'profile' && profile && <LearnerDashboard key={profile.id} profile={profile}
+      onProfileUpdated={updated => setProfile(current => current?.id === updated.id ? updated : current)}
       links={<WaterinkProfileLinks onNavigate={navigate} adminAllowed={adminAllowed} adminLabel={canManage(auth) ? '教研工作台' : '用户反馈'} />}
       onNavigate={navigate} onReplayTour={replayTour} onLogout={auth.mode === 'invite' ? () => void logout() : undefined}
       onStartLesson={start} busy={busy} startError={error}

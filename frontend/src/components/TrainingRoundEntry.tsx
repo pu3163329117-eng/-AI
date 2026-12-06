@@ -75,7 +75,7 @@ function RoundEntry({ profileId, busy, onOpen, onRiskChange, onHomeState }: Prop
       if (!alive.current) return
       setRound(value); setUncertain(false)
       if (clearRoundCreateKey(profileId)) setPending(false)
-      else setNotice('训练已确认保存。恢复标识暂时无法清除，目标保持锁定；下次进入时可用原请求核对，不会重复创建。')
+      else setNotice('练习已经保存。本次选择暂时不能更改，下次打开时可继续同一组题。')
       setWriting(false); onRiskChange(null) // Confirmed receipt releases this operation before guarded navigation.
       if (value.current_session_id) onOpen(value.current_session_id)
       else setNotice('刚才那轮已经完成，记录已找回。再次点击即可开始新一轮。')
@@ -85,7 +85,7 @@ function RoundEntry({ profileId, busy, onOpen, onRiskChange, onHomeState }: Prop
       const invalidRecovery = reason instanceof Error && reason.message === 'ROUND_RECOVERY_KEY_INVALID'
       const unknown = uncertainWrite(reason) || conflict
       setUncertain(unknown)
-      setError(conflict ? roundError(reason) : unknown ? '创建结果尚未确认。已保留原请求，核对时使用同一标识，不会重复创建或发积分。' : roundError(reason))
+      setError(conflict ? roundError(reason) : unknown ? '还没能确认练习是否已经开始。点「确认上次进度并继续」找回这次练习，同一次操作只计一次。' : roundError(reason))
       if (invalidRecovery) { setRecoveryInvalid(true); setPending(true) }
       else if (!unknown && clearRoundCreateKey(profileId)) setPending(false)
       if (conflict) { setNotice(roundError(reason)); setReadAttempt(n => n + 1) } // Only a GET; never retry with a different target.
@@ -94,20 +94,20 @@ function RoundEntry({ profileId, busy, onOpen, onRiskChange, onHomeState }: Prop
   const blocked = busy || writing || loading
   return <section className="training-round-entry" aria-label="六篇六题训练" aria-busy={loading || writing}>
     <p className="eyebrow">一轮六题 · 六篇不同文章</p>
-    <p>每次只做一道。保存并核验后继续；推断理由选填，原文和字词注释随时可查。</p>
+    <p>每次做一道。选词义，再从原文或注释里选依据。理由可以留空，保存后进入下一题。</p>
     <TrainingTierPicker profileId={profileId} value={active && !pending ? round.training_tier ?? null : tier} disabled={blocked || pending || !!active || recoveryInvalid} onChange={selectTier} onAvailabilityChange={updateAvailability} />
-    {active && <p>原轮目标：{round.training_tier ? `${round.training_tier} · ${trainingTierTitles[round.training_tier]}` : '综合六题'}。已完成 {round.completed_questions} / 6 题，继续第 {round.current_question} 题；不会替换原轮。</p>}
-    {pending && <p role="status">原请求目标：{tier ? `${tier} · ${trainingTierTitles[tier]}` : '综合六题'}；核对完成前不能改选。</p>}
-    {recoveryInvalid && <p role="alert">原请求恢复标识无法识别，已停止新建。请保留当前页面并联系内测负责人。</p>}
+    {active && <p>正在做的练习：{round.training_tier ? `${round.training_tier} · ${trainingTierTitles[round.training_tier]}` : '综合六题'}。已完成 {round.completed_questions} / 6 题，继续第 {round.current_question} 题；不会替换原轮。</p>}
+    {pending && <p role="status">上次选择的练习：{tier ? `${tier} · ${trainingTierTitles[tier]}` : '综合六题'}。先确认上次是否已开始，再选择其他练习。</p>}
+    {recoveryInvalid && <p role="alert">暂时找不回上次的练习。请保留本页，从页脚「反馈与帮助」联系负责人。</p>}
     {active && uncertain && round.current_session_id && <button type="button" className="button button-secondary" disabled={blocked} onClick={() => {
       setUncertain(false); onRiskChange(null)
       if (round.current_session_id) onOpen(round.current_session_id)
-    }}>继续已读回的原轮（保留原请求标识）</button>}
+    }}>继续已找回的练习</button>}
     <button type="button" className="button button-primary" disabled={blocked || recoveryInvalid || !!error && !uncertain || !active && !uncertain && !targetReady} onClick={() => void start()}>
-      {loading ? '正在读取本轮进度…' : writing ? '正在确认本轮训练…' : uncertain ? '核对原请求并继续' : active ? '继续六题训练' : tier ? `开始 ${tier} 六题试练` : '开始六题训练'} <span aria-hidden="true">→</span>
+      {loading ? '正在读取本轮进度…' : writing ? '正在确认本轮训练…' : uncertain ? '确认上次进度并继续' : active ? '继续六题训练' : tier ? `开始 ${tier} 六题试练` : '开始六题训练'} <span aria-hidden="true">→</span>
     </button>
     {error && <div role="alert"><p>{error}</p><button type="button" className="text-button" disabled={blocked} onClick={() => setReadAttempt(n => n + 1)}>重新读取进度</button></div>}
     {notice && <p role="status">{notice}</p>}
-    <small>题目与释义仍在教研核对，属于内测练习，不作正式能力定级。积分沿用每组两题完成后的规则。</small>
+    <small>这组题和释义还在核对中。每完成两题按练习规则记分，成绩只供练习参考。</small>
   </section>
 }

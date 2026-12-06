@@ -49,6 +49,12 @@ ACCOUNT_ROUTES = frozenset({
     ('GET', '/api/v1/support/feedback/{feedback_id}'),
 })
 PROFILE_ROUTES = frozenset({
+    ('PATCH', '/api/v1/profiles/{profile_id}'),
+    ('GET', '/api/v1/profiles/{profile_id}/study-library'),
+    ('PUT', '/api/v1/profiles/{profile_id}/study-library/bookmarks/{lesson_id}'),
+    ('DELETE', '/api/v1/profiles/{profile_id}/study-library/bookmarks/{lesson_id}'),
+    ('PUT', '/api/v1/profiles/{profile_id}/study-library/notes/{note_id}'),
+    ('DELETE', '/api/v1/profiles/{profile_id}/study-library/notes/{note_id}'),
     ('GET', '/api/v1/profiles/{profile_id}'),
     ('GET', '/api/v1/profiles/{profile_id}/learning-summary'),
     ('GET', '/api/v1/profiles/{profile_id}/daily-mission'),

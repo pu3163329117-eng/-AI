@@ -21,6 +21,20 @@ class LearnerProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class ProfileStudyEntry(Base):
+    """Private learner items. A deleted entry keeps only its identity and write version."""
+    __tablename__ = "profile_study_entries"
+    profile_id: Mapped[str] = mapped_column(ForeignKey("learner_profiles.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10), primary_key=True)
+    item_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted: Mapped[bool] = mapped_column(nullable=False)
+    lesson_id: Mapped[str | None] = mapped_column(String(36))
+    title: Mapped[str | None] = mapped_column(String(120))
+    body: Mapped[str | None] = mapped_column(String(1000))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class Lesson(Base):
     __tablename__ = "lessons"
 

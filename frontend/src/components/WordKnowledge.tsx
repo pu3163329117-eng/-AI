@@ -17,7 +17,7 @@ const blank = /^[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028
 function hasText(value: unknown): value is string { return typeof value === 'string' && !blank.test(value) }
 function savedStatus(item: Pick<WordAnnotation, 'status' | 'version' | 'reviewer'> | Pick<RelatedContext, 'status' | 'version' | 'reviewer'>) {
   const label = item.status === 'APPROVED' ? `本地署名记录（身份未认证） · ${hasText(item.reviewer) ? item.reviewer : '署名未提供'}`
-    : item.status === 'DRAFT' ? '整理草稿 · 待教研核对' : '审校状态未提供 · 待核对'
+    : item.status === 'DRAFT' ? '草稿 · 释义还在核对' : '这条释义是否核对过，暂时没有记录'
   return label + (typeof item.version === 'number' && Number.isSafeInteger(item.version) && item.version >= 0 ? ` · v${item.version}` : '')
 }
 
@@ -77,7 +77,7 @@ export function WordKnowledge({ sessionId, selection, stage, onUseAnnotation, an
   return <section className="word-knowledge" aria-label={`“${selection.token}”的字词释义`}>
     <h3 id="word-meaning-title" tabIndex={-1}>“{selection.token}”的本句释义</h3>
     <p className="knowledge-note">阅读资料 · 不自动作答或记为掌握</p>
-    <p className="knowledge-note">释义为整理资料；本地署名记录不等于教师身份核验或学术认证。原典链接也不能替代释义出处。</p>
+    <p className="knowledge-note">每条释义都标有核对情况。署名只记录了谁提交过说明；教师身份尚未核验。要查这个解释的来源，请看「注释依据」。</p>
     {!data && loading && <p role="status">正在查找本句注释…</p>}
     {!data && error && <div role="alert"><p>字词资料暂时未能加载。{error}</p><button type="button" className="knowledge-action" onClick={() => setRetry(value => value + 1)}>重新加载资料</button></div>}
     {data && <>
@@ -89,7 +89,7 @@ export function WordKnowledge({ sessionId, selection, stage, onUseAnnotation, an
         {(annotation.start !== selection.start || annotation.end !== selection.end) && <p className="knowledge-note">{annotation.start <= selection.start && annotation.end >= selection.end ? `所选字属于词组“${annotation.token}”，按词组解释。` : `所选范围内的词项 · 第 ${annotation.start + 1}–${annotation.end} 字`}</p>}
         <p className="word-meaning">{annotation.meaning}</p>
         <p>{annotation.part_of_speech}</p>
-        <p className="word-variability">{annotation.variability === 'CONTEXTUAL' ? '变量 · 需结合语境辨义' : '无变量 · 本句相对确定'}</p>
+        <p className="word-variability">{annotation.variability === 'CONTEXTUAL' ? '要结合前后文判断（变量）' : '在这句话里意思比较明确（无变量）'}</p>
         <p>{annotation.reasoning}</p>
         <p className="knowledge-note">{hasText(annotation.citation) ? `登记的注释依据（待核对）：${annotation.citation}` : '释义出处尚未提供。'}{safeUrl(annotation.source_url) ? <> · <a href={safeUrl(annotation.source_url)!} target="_blank" rel="noreferrer">登记的来源链接</a></> : ' 来源链接缺失或不可用。'}</p>
         {onUseAnnotation && <div className="annotation-basis-action"><button type="button" className="knowledge-action"
@@ -104,13 +104,13 @@ export function WordKnowledge({ sessionId, selection, stage, onUseAnnotation, an
         open={expandedFor.key === selectionKey && expandedFor.open}
         onToggle={event => setExpandedFor({ key: selectionKey, open: event.currentTarget.open })}>
         <summary>其他语境 · {data.related.total} 处</summary>
-        <p className="knowledge-note">仅列现有语料中的对照候选；同义项键是整理标签，不代表已由人工判定同义，也不代表例证已审校。</p>
+        <p className="knowledge-note">读一读下面的例句，比较这个词在两句话里的意思。标为「意思可能相近」的用法仍需人工核对。</p>
         <div className="related-load-state" aria-live="polite">
           {loading ? <p role="status">正在读取第 {Math.floor(currentOffset / 5) + 1} 页例证，仍保留当前页。</p> : error ? <div role="alert"><p>第 {Math.floor(currentOffset / 5) + 1} 页未加载，仍显示第 {Math.floor(displayedOffset / 5) + 1} 页。{error}</p><button type="button" className="knowledge-action" onClick={() => setRetry(value => value + 1)}>重试例证</button></div> : <p>第 {Math.floor(displayedOffset / 5) + 1} 页例证 · {displayedOffset + 1}–{Math.min(displayedOffset + data.related.items.length, data.related.total)} / {data.related.total}</p>}
         </div>
         <div className="related-items" ref={itemsRef} tabIndex={-1} role="region" aria-label={`其他语境第 ${Math.floor(displayedOffset / 5) + 1} 页`} aria-busy={loading}>
         {data.related.items.map(item => <article key={`${item.source}:${item.paragraph_index}:${item.start}:${item.end}`}>
-          <p className="related-relation">{item.relation === 'SAME_SENSE' ? '同义项键候选 · 待人工对照' : '同字／词的其他用法候选'}</p>
+          <p className="related-relation">{item.relation === 'SAME_SENSE' ? '意思可能相近 · 待人工核对' : '同一个字词的其他用法'}</p>
           <p className="knowledge-note">{savedStatus(item)}</p>
           <blockquote>{item.sentence}</blockquote>
           <p>“{item.token}”：{item.meaning}</p>

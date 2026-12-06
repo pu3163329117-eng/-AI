@@ -1,20 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import ts from 'typescript'
+import { build } from 'esbuild'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 
 // Render the real dashboard; these fixtures never mount the read hook or create a training.
-const source = await readFile(new URL('../src/components/LearnerDashboard.tsx', import.meta.url), 'utf8')
-let js = ts.transpileModule(source, { compilerOptions: {
-  target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX,
-}}).outputText.replace(/import ['"]\.\/learnerDashboard\.css['"];?/, '')
-  .replace(/import \{ useProfileDashboard \} from ['"]\.\.\/profileDashboardData['"];/, 'const useProfileDashboard=()=>{throw Error("network hook mounted")}')
-for (const name of ['react/jsx-runtime','react']) {
-  js = js.replaceAll("'" + name + "'", JSON.stringify(import.meta.resolve(name))).replaceAll('"' + name + '"', JSON.stringify(import.meta.resolve(name)))
-}
-const { LearnerDashboardView } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'))
+const bundle = await build({
+  entryPoints:[fileURLToPath(new URL('../src/components/LearnerDashboard.tsx',import.meta.url))],
+  bundle:true, write:false, format:'cjs', platform:'node', packages:'external', loader:{'.css':'empty'},
+  jsx:'automatic', define:{'import.meta.env.VITE_API_ROOT':'""'},
+})
+const dashboardModule = {exports:{}}
+new Function('module','exports','require',bundle.outputFiles[0].text)(dashboardModule,dashboardModule.exports,createRequire(import.meta.url))
+const { LearnerDashboardView } = dashboardModule.exports
 const ready = value => ({ state: 'ready', value })
 const emptyStudy = {
   summary:{ current_streak_days:0 }, due:[], mistakeCount:0, unfinishedCount:0, unfinished:null, recent:[],

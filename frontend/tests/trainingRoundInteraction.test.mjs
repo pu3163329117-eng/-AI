@@ -88,9 +88,9 @@ test('unknown create keeps original key; read never silently retries; explicit r
   const h = await host('TrainingRoundEntry', { create: async () => { if (++count === 1) throw Error('REQUEST_TIMEOUT'); return fixture() } })
   try {
     h.flush(); let tree = await h.settle(); button(tree,'开始六题').props.onClick(); h.flush(); tree = await h.settle()
-    assert.match(text(tree), /结果尚未确认/); assert.equal(h.opens.length,0); assert.equal(count,1)
+    assert.match(text(tree), /还没能确认练习是否已经开始/); assert.equal(h.opens.length,0); assert.equal(count,1)
     button(tree,'重新读取').props.onClick(); h.flush(); tree = await h.settle(); assert.equal(count,1)
-    button(tree,'核对原请求').props.onClick(); h.flush(); await h.settle()
+    button(tree,'确认上次进度').props.onClick(); h.flush(); await h.settle()
     const writes = h.calls.filter(c => c[0] === 'create'); assert.equal(writes[0][2], writes[1][2])
     assert.equal(h.opens.length,1); assert.equal(h.opens[0].accepted,true)
   } finally { h.dispose() }
@@ -99,7 +99,7 @@ test('refresh with pending key does not create; explicit retry uses retained key
   const store = new Map([[`wenyan.round-create.${id(2)}`, 'synthetic-pending-original-key']])
   const h = await host('TrainingRoundEntry', {}, store)
   try { h.flush(); const tree = await h.settle(); assert.equal(h.calls.filter(c => c[0] === 'create').length,0)
-    button(tree,'核对原请求').props.onClick(); h.flush(); await h.settle()
+    button(tree,'确认上次进度').props.onClick(); h.flush(); await h.settle()
     assert.equal(h.calls.find(c => c[0] === 'create')[2], 'synthetic-pending-original-key')
   } finally { h.dispose() }
 })
@@ -133,7 +133,7 @@ test('actual remove rejection cannot lose a confirmed receipt or prevent guarded
   try {
     h.flush(); let screen = await h.settle(); button(screen, '开始六题').props.onClick(); h.flush(); screen = await h.settle()
     assert.deepEqual(h.opens, [{ sessionId: id(10), risk: null, accepted: true }])
-    assert.equal(store.size, 1); assert.match(text(screen), /训练已确认保存/)
+    assert.equal(store.size, 1); assert.match(text(screen), /练习已经保存/)
     assert.equal(h.calls.filter(c => c[0] === 'create').length, 1)
   } finally { h.dispose() }
 })

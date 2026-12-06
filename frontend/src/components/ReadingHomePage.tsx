@@ -121,13 +121,13 @@ export function ReadingHomePage({ activeSession, historyLoading, historyError, o
 }
 
 function CatalogLoading({ compact = false }: { compact?: boolean }) {
-  return <div className={`reading-catalog-state${compact ? ' is-compact' : ''}`} aria-live="polite"><b>正在读取分级关卡…</b><p>正在为当前学习阶段整理可训练的文章。</p></div>
+  return <div className={`reading-catalog-state${compact ? ' is-compact' : ''}`} aria-live="polite"><b>正在读取练习篇目…</b><p>稍后就能看到适合你这个学段的文章。</p></div>
 }
 function CatalogError({ error, onRetry, compact = false }: { error: string; onRetry: () => void; compact?: boolean }) {
-  return <div className={`reading-catalog-state${compact ? ' is-compact' : ''}`} role="alert"><b>暂时无法读取关卡目录。</b><p>{errorMessage(error)}</p><button type="button" className="text-button" onClick={onRetry}>重新读取 →</button></div>
+  return <div className={`reading-catalog-state${compact ? ' is-compact' : ''}`} role="alert"><b>暂时打不开篇目列表。</b><p>{errorMessage(error)}</p><button type="button" className="text-button" onClick={onRetry}>重新读取 →</button></div>
 }
 function CatalogEmpty({ stageLabel, compact = false }: { stageLabel: string; compact?: boolean }) {
-  return <div className={`reading-catalog-state${compact ? ' is-compact' : ''}`}><b>{stageLabel}分级暂未开放关卡。</b><p>关卡由教研内容发布后显示在这里，请稍后再来。</p></div>
+  return <div className={`reading-catalog-state${compact ? ' is-compact' : ''}`}><b>{stageLabel}暂时没有可练习的文章。</b><p>有新文章时会显示在这里。</p></div>
 }
 function LessonCard({ lesson, index, current, onStart, busy }: { lesson: Lesson; index: number; current: boolean; onStart: (lessonId: string) => void; busy: boolean }) {
   return <article className="reading-home-course"><header><span>{String(index + 1).padStart(2, '0')}</span><small>{current ? '本次阅读' : lesson.difficulty}</small></header><h3>{lesson.title}</h3><p>{lesson.summary}</p>

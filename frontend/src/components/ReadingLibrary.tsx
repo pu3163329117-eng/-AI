@@ -3,6 +3,8 @@ import { validateResponse } from '../contracts'
 import { requestJson } from '../http'
 import { InkScene } from '../motion/InkScene'
 import type { Lesson, SchoolStage } from '../types'
+import { BookmarkButton, LibraryStatus } from './LearnerWorkspace'
+import { useStudyLibrary } from '../useStudyLibrary'
 import './ReadingLibrary.css'
 
 type Entry = Lesson & {
@@ -16,6 +18,7 @@ const emptyFilters: Filters = { query: '', source: '', genre: '', point: '', dif
 const scopeLabel = { '': '', FULL: '开篇', CHAPTER: '章节开篇', EXCERPT: '选段开篇', PROMPT: '题干原句' }
 type Catalogue = { stage: SchoolStage; status: 'loading' | 'error' } | { stage: SchoolStage; status: 'ready'; entries: Entry[] }
 type Props = {
+  profileId?: string
   schoolStage: SchoolStage
   onStartLesson: (id: string) => void
   starting: boolean
@@ -45,8 +48,9 @@ export function filterEntries(entries: Entry[], filters: Filters) {
   })
 }
 
-export function LibraryEntries({entries, starting, onStartLesson}: Pick<Props, 'starting'|'onStartLesson'> & {entries: Entry[]}) {
+export function LibraryEntries({entries, starting, onStartLesson, profileId}: Pick<Props, 'starting'|'onStartLesson'|'profileId'> & {entries: Entry[]}) {
   const [filters, setFilters] = useState<Filters>(emptyFilters)
+  const library = useStudyLibrary(profileId)
   const visible = filterEntries(entries, filters)
   const fields = [
     ['source', '篇目', entries.map(row => row.source)],
@@ -67,19 +71,21 @@ export function LibraryEntries({entries, starting, onStartLesson}: Pick<Props, '
         </select></label>)}</div></details>
     <div className="reading-library__count"><span role="status">{visible.length} 个可练课程</span>
       {(active > 0 || filters.query) && <button type="button" onClick={reset}>清除筛选与搜索</button>}</div>
+    {profileId && <LibraryStatus library={library}/>}
     {visible.length === 0 && <p>{entries.length ? '没有找到符合条件的文章。试试其他关键词，或清除筛选。' : '当前学段暂时没有已发布的课程。'}</p>}
     {visible.map(row => <article className="reading-library__entry" key={row.id}>
       <div><p className="reading-library__meta">{[row.reading_genre,row.difficulty,`约 ${row.estimated_minutes} 分钟`].filter(Boolean).join(' · ')}</p>
         <h2>{row.source}</h2><p>{row.title}</p>
         {row.opening_line && <blockquote><small>{scopeLabel[row.opening_scope]}</small>{row.opening_line}</blockquote>}
         {row.study_points.length > 0 && <p className="reading-library__points">考点 · {row.study_points.join('、')}</p>}</div>
-      <button type="button" className="button button-secondary" disabled={starting} aria-label={`开始训练 · ${row.source} · ${row.title}`}
+      <div className="personal-book-actions"><button type="button" className="button button-secondary" disabled={starting} aria-label={`开始训练 · ${row.source} · ${row.title}`}
         onClick={()=>{ if (!starting) onStartLesson(row.id) }}>{starting ? '正在进入…' : '开始训练'} <span aria-hidden="true">→</span></button>
+      {profileId && <BookmarkButton library={library} lessonId={row.id} title={row.source+' · '+row.title}/>}</div>
     </article>)}
   </section>
 }
 
-export function ReadingLibrary({schoolStage, onStartLesson, starting, startError, inkMotion, children}: Props) {
+export function ReadingLibrary({schoolStage, profileId, onStartLesson, starting, startError, inkMotion, children}: Props) {
   const [topics,setTopics] = useState(false)
   const [retry,setRetry] = useState(0)
   const [state,setState] = useState<Catalogue>({stage:schoolStage, status:'loading'})
@@ -106,7 +112,7 @@ export function ReadingLibrary({schoolStage, onStartLesson, starting, startError
       {startError && <p role="alert">无法开始训练。{startError}</p>}
       {loading ? <p role="status">正在读取本学段的文章…</p> : state.status === 'error' ? <div role="alert">
         <p>篇目目录暂时无法读取。</p><button className="button button-secondary" type="button" onClick={()=>setRetry(value=>value+1)}>重新读取目录</button>
-      </div> : state.status === 'ready' && <LibraryEntries key={schoolStage} entries={state.entries} starting={starting} onStartLesson={onStartLesson}/>}
+      </div> : state.status === 'ready' && <LibraryEntries key={profileId+schoolStage} profileId={profileId} entries={state.entries} starting={starting} onStartLesson={onStartLesson}/>}
     </main>}
   </>
 }

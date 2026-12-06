@@ -99,11 +99,11 @@ test('typed unknown POST refresh restores target and original key without automa
     assert.equal(h.picker().value, 'T3'); assert.equal(h.picker().disabled, true)
     h.picker().onChange('T2'); h.flush(); assert.equal(h.picker().value, 'T3')
     assert.equal(h.calls.filter(call => call[0] === 'create').length, 0)
-    assert.equal(button(screen, '核对原请求').props.disabled, false)
+    assert.equal(button(screen, '确认上次进度').props.disabled, false)
   } finally { h.dispose() }
   const restored = await host('TrainingRoundEntry', {}, store)
   try {
-    restored.flush(); const screen = await restored.settle(); button(screen, '核对原请求').props.onClick(); restored.flush(); await restored.settle()
+    restored.flush(); const screen = await restored.settle(); button(screen, '确认上次进度').props.onClick(); restored.flush(); await restored.settle()
     assert.equal(restored.calls.find(call => call[0] === 'create')[2], 'tier-T3-synthetic-request-original')
     assert.deepEqual(restored.opens, [{ sessionId: id(10), risk: null }])
   } finally { restored.dispose() }
@@ -115,9 +115,9 @@ test('unknown write retries only original target after manual read, never select
   try {
     h.flush(); await h.settle(); h.picker().onChange('T2'); h.flush(); h.picker().onAvailabilityChange('T2', true)
     let screen = h.flush(); button(screen, '开始 T2').props.onClick(); h.flush(); screen = await h.settle()
-    assert.match(text(screen), /结果尚未确认/); h.picker().onChange('T3'); h.flush(); assert.equal(h.picker().value, 'T2')
+    assert.match(text(screen), /还没能确认练习是否已经开始/); h.picker().onChange('T3'); h.flush(); assert.equal(h.picker().value, 'T2')
     button(screen, '重新读取').props.onClick(); h.flush(); screen = await h.settle(); assert.equal(attempts, 1)
-    button(screen, '核对原请求').props.onClick(); h.flush(); await h.settle()
+    button(screen, '确认上次进度').props.onClick(); h.flush(); await h.settle()
     const writes = h.calls.filter(call => call[0] === 'create'); assert.equal(writes[0][2], writes[1][2]); assert.equal(h.opens.length, 1)
   } finally { h.dispose() }
 })
@@ -129,7 +129,7 @@ test('storage get/set failures prevent POST and invalid retained key is never ov
   }
   const store = new Map([[`wenyan.round-create.${id(2)}`, 'tier-T4-synthetic-request-1']])
   const h = await host('TrainingRoundEntry', {}, store)
-  try { h.flush(); const screen = await h.settle(); assert.equal(button(screen, '开始六题').props.disabled, true); assert.match(text(screen), /恢复标识无法识别/); assert.equal(store.values().next().value, 'tier-T4-synthetic-request-1') } finally { h.dispose() }
+  try { h.flush(); const screen = await h.settle(); assert.equal(button(screen, '开始六题').props.disabled, true); assert.match(text(screen), /暂时找不回上次的练习/); assert.equal(store.values().next().value, 'tier-T4-synthetic-request-1') } finally { h.dispose() }
 })
 
 test('a recovery key corrupted after mount is stopped and retained rather than silently replaced', async () => {
@@ -140,7 +140,7 @@ test('a recovery key corrupted after mount is stopped and retained rather than s
     button(screen, '开始六题').props.onClick(); h.flush(); screen = await h.settle()
     assert.equal(h.calls.filter(call => call[0] === 'create').length, 0)
     assert.equal(h.store.get(slot), 'tier-T5-synthetic-unknown-request')
-    assert.match(text(screen), /恢复标识无法识别/); assert.equal(h.picker().disabled, true)
+    assert.match(text(screen), /暂时找不回上次的练习/); assert.equal(h.picker().disabled, true)
   } finally { h.dispose() }
 })
 
@@ -157,7 +157,7 @@ test('confirmed receipt survives remove failure and locks original target withou
 test('existing generic round continues unchanged even if tier availability cannot be read', async () => {
   const legacy = round(); delete legacy.training_tier
   const h = await host('TrainingRoundEntry', { current: async () => legacy })
-  try { h.flush(); const screen = await h.settle(); assert.equal(h.picker().disabled, true); button(screen, '继续六题').props.onClick(); h.flush(); assert.equal(h.calls.filter(call => call[0] === 'create').length, 0); assert.deepEqual(h.opens, [{ sessionId: id(10), risk: null }]); assert.match(text(screen), /原轮目标：综合六题/) } finally { h.dispose() }
+  try { h.flush(); const screen = await h.settle(); assert.equal(h.picker().disabled, true); button(screen, '继续六题').props.onClick(); h.flush(); assert.equal(h.calls.filter(call => call[0] === 'create').length, 0); assert.deepEqual(h.opens, [{ sessionId: id(10), risk: null }]); assert.match(text(screen), /正在做的练习：综合六题/) } finally { h.dispose() }
 })
 
 test('tier conflict triggers read-back only and permits continuing original round without replacement', async () => {
@@ -167,7 +167,7 @@ test('tier conflict triggers read-back only and permits continuing original roun
     h.flush(); await h.settle(); h.picker().onChange('T2'); h.flush(); h.picker().onAvailabilityChange('T2', true)
     let screen = h.flush(); button(screen, '开始 T2').props.onClick(); h.flush(); screen = await h.settle()
     assert.equal(h.calls.filter(call => call[0] === 'create').length, 1); assert.match(text(screen), /不会替换/)
-    button(screen, '继续已读回').props.onClick(); h.flush(); assert.deepEqual(h.opens, [{ sessionId: id(10), risk: null }]); assert.equal(h.store.size, 1)
+    button(screen, '继续已找回').props.onClick(); h.flush(); assert.deepEqual(h.opens, [{ sessionId: id(10), risk: null }]); assert.equal(h.store.size, 1)
   } finally { h.dispose() }
 })
 
@@ -209,7 +209,7 @@ test('active typed round always labels actual target and selector cannot replace
   const h = await host('TrainingRoundEntry', { current: async () => round('T3') })
   try {
     h.flush(); const screen = await h.settle(); assert.equal(h.picker().value, 'T3'); assert.equal(h.picker().disabled, true)
-    h.picker().onChange('T2'); h.flush(); assert.equal(h.picker().value, 'T3'); assert.match(text(screen), /原轮目标：T3/)
+    h.picker().onChange('T2'); h.flush(); assert.equal(h.picker().value, 'T3'); assert.match(text(screen), /正在做的练习：T3/)
   } finally { h.dispose() }
 })
 

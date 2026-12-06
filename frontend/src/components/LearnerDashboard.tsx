@@ -2,6 +2,7 @@ import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import type { LearnerProfile } from '../types'
 import type { Page } from '../navigation'
 import { useProfileDashboard, type DashboardStudy, type ProfileDashboardData } from '../profileDashboardData'
+import { LearnerWorkspace, type WorkspaceTab } from './LearnerWorkspace'
 import './learnerDashboard.css'
 
 type DashboardData = ProfileDashboardData
@@ -13,6 +14,7 @@ type DashboardProps = {
   onOpenReview: (tab: 'mistakes' | 'sessions') => void
   onNavigate: (page: Page) => void
   onReplayTour: () => void
+  onProfileUpdated?: (profile: LearnerProfile) => void
   onLogout?: () => void
   busy?: boolean
   startError?: string | null
@@ -167,6 +169,7 @@ function Abilities({data,onNavigate}: Pick<ViewProps,'data'|'onNavigate'>) {
 export function LearnerDashboardView(props: ViewProps) {
   const {profile,data,links,onOpenSession,onOpenReview,onReplayTour,onLogout} = props
   const study = data.study.state === 'ready' ? data.study.value : null
+  const [tab, setTab] = useState<WorkspaceTab>('study')
   const stage = profile.school_stage === 'JUNIOR' ? '初中' : '高中'
   const title = profile.total_points >= 60 ? '行读者' : profile.total_points >= 20 ? '见习推理者' : '初入文境'
   const earned = data.achievements.state === 'ready' ? data.achievements.value.achievements.filter(item=>item.unlocked) : []
@@ -174,7 +177,7 @@ export function LearnerDashboardView(props: ViewProps) {
     <aside className="learner-dashboard__rail"><header className="learner-dashboard__identity">
       <span aria-hidden="true" className="ledger-monogram">{Array.from(profile.display_name)[0]}</span>
       <div><h1>{profile.display_name}</h1><p>{stage} · {title}</p></div>
-      <p className="ledger-standing">{profile.total_points} 学习积分 · 已完成 {profile.completed_levels} 关
+      <p className="ledger-standing">{profile.total_points} 学习积分 · 已完成 {profile.completed_levels} 次训练
         {study && study.summary.current_streak_days>0 && <span> · 连续学习 {study.summary.current_streak_days} 天</span>}</p>
     </header><div className="learner-dashboard__menu">{links}
       <section aria-labelledby="profile-help-title"><h2 id="profile-help-title">帮助与反馈</h2>
@@ -183,6 +186,13 @@ export function LearnerDashboardView(props: ViewProps) {
       {onLogout && <button type="button" className="ledger-link" onClick={onLogout}>退出登录</button>}</div>
     </aside>
     <div className="learner-dashboard__body">
+      <nav className="personal-tabs" aria-label="我的学习工具">{([
+        ['study', '学习概览'], ['collection', '收藏与笔记'], ['profile', '编辑资料'],
+      ] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key}
+        onClick={() => setTab(key)}>{label}</button>)}</nav>
+      {tab !== 'study' ? <LearnerWorkspace key={profile.id + tab} tab={tab} profile={profile}
+        onProfileUpdated={props.onProfileUpdated} onStartLesson={props.onStartLesson}
+        onBrowse={() => props.onNavigate('practice')} busy={props.busy} startError={props.startError}/> : <>
       <Today {...props}/><Tasks {...props}/><Overview data={data}/>
       <div className="ledger-split"><Abilities {...props}/>
         <section className="ledger-section"><h2>最近学习</h2>
@@ -196,7 +206,7 @@ export function LearnerDashboardView(props: ViewProps) {
         {data.achievements.state !== 'ready' ? <ReadState state={data.achievements.state} retry={data.retry} label="学习成就" /> :
           earned.length > 0 ? <ul className="ledger-awards">{earned.map(item=><li key={item.id}><b>{item.label}</b><span>{item.description}</span></li>)}</ul> :
           <p>达成第一个学习目标后，你可以在这里看到已获得的成就。</p>}
-      </section>
+      </section></>}
     </div>
   </main>
 }

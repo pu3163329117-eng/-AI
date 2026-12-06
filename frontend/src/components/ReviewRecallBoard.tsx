@@ -16,7 +16,7 @@ function RecallCard({ item, busy, onStart }: { item: Mistake; busy: boolean; onS
       <button type="button" className="button button-secondary" aria-expanded={revealed} aria-controls={hintId} onClick={() => setRevealed(value => !value)}>{revealed ? '收起回看提示' : '回忆后，查看提示'} <span aria-hidden="true">{revealed ? '−' : '+'}</span></button>
       <button type="button" className="button button-primary" disabled={busy} onClick={() => onStart(item.lesson_id)}>{busy ? '正在进入…' : '回到语境重练'} <span aria-hidden="true">→</span></button>
     </div>
-    <div id={hintId}>{revealed && <aside className="recall-hint"><p className="eyebrow">回看线索 · 不是作答评分</p><p>{item.review_hint.trim() || '这道题暂未配置回看提示，可以回到原关卡重新寻找上下文证据。'}</p></aside>}</div>
+    <div id={hintId}>{revealed && <aside className="recall-hint"><p className="eyebrow">回看线索 · 不是作答评分</p><p>{item.review_hint.trim() || '这道题还没有提示。点「回到语境重练」，再读一遍原句。'}</p></aside>}</div>
   </article>
 }
 
@@ -28,7 +28,7 @@ export function ReviewRecallBoard({ items, busy, onStart }: { items: Mistake[]; 
   const selected = useMemo(() => selectReviewItems(items, query, order), [items, query, order])
   function clearSearch() { setQuery(''); setLimit(10) }
   return <div className="recall-board">
-    <div className="recall-guide"><span aria-hidden="true">01 / 02</span><div><h3>先回忆，再对照。</h3><p>先读原句，说出词义与证据，再展开提示。这里只帮助回忆；查看提示不计分、不代表掌握，重练沿用原关卡的作答规则。</p></div></div>
+    <div className="recall-guide"><span aria-hidden="true">01 / 02</span><div><h3>先回忆，再对照。</h3><p>先读原句，想想这个词是什么意思、从哪句话看出来。点开提示可以对照自己的想法，查看提示不计分。</p></div></div>
     <div className="recall-toolbar">
       <label htmlFor={inputId}>查找当前错题<input id={inputId} type="search" value={query} onChange={event => { setQuery(event.target.value); setLimit(10) }} placeholder="篇目、字词或原句" maxLength={120} /></label>
       <label htmlFor={orderId}>排列方式<select id={orderId} value={order} onChange={event => { setOrder(event.target.value as ReviewOrder); setLimit(10) }}><option value="recent">最近作答优先</option><option value="frequent">累计错答较多优先</option><option value="oldest">较久未作答优先</option></select></label>

@@ -40,7 +40,7 @@ test('mission recommendation takes precedence, null recommendation falls back to
   assert.match(render({ mission: null }), /<h1 id="home-title">第一篇真实课程的标题<\/h1>/)
   assert.match(render({ mission: { ...fixture().mission, recommended_lesson: null } }), /<h1 id="home-title">第一篇真实课程的标题<\/h1>/)
   const empty = render({ lessons: [], mission: null })
-  assert.match(empty, /初中分级暂未开放关卡/); assert.doesNotMatch(empty, /开始今日关卡|<progress|0 个可选关卡/)
+  assert.match(empty, /初中暂时没有可练习的文章/); assert.doesNotMatch(empty, /开始今日关卡|<progress|0 个可选关卡/)
   const senior = render({ profile: { ...fixture().profile, school_stage: 'SENIOR' } })
   assert.match(senior, /高中文章短练习/)
 })
@@ -76,9 +76,9 @@ test('recommendation queue receives profile, busy, all guarded actions and origi
 
 test('catalogue loading and read failure do not display stale courses, while start failures stay visible', () => {
   const loading = render({ loading: true })
-  assert.match(loading, /正在读取分级关卡/); assert.doesNotMatch(loading, /今日服务端推荐的另一篇|开始今日关卡|个可选关卡/)
+  assert.match(loading, /正在读取练习篇目/); assert.doesNotMatch(loading, /今日服务端推荐的另一篇|开始今日关卡|个可选关卡/)
   const failed = render({ catalogError: 'NETWORK_ERROR' })
-  assert.match(failed, /role="alert"/); assert.match(failed, /暂时无法读取关卡目录/); assert.doesNotMatch(failed, /今日服务端推荐的另一篇|开始今日关卡/)
+  assert.match(failed, /role="alert"/); assert.match(failed, /暂时打不开篇目列表/); assert.doesNotMatch(failed, /今日服务端推荐的另一篇|开始今日关卡/)
   assert.match(render({ error: '合成开始错误' }), /无法开始训练：合成开始错误/)
 })
 

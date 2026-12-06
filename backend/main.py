@@ -87,6 +87,11 @@ app.middleware('http')(security_headers)
 app.add_middleware(BetaConcurrencyLimit)
 app.include_router(auth_router)
 try:
+    from backend.study_library_routes import RenameProfile, rename_profile, router as study_library_router
+except ModuleNotFoundError:
+    from study_library_routes import RenameProfile, rename_profile, router as study_library_router
+app.include_router(study_library_router)
+try:
     from backend.training_round_routes import router as training_round_router
 except ModuleNotFoundError:
     from training_round_routes import router as training_round_router
@@ -105,6 +110,12 @@ app.include_router(support_admin_router)
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
+    route = getattr(request.scope.get("route"), "path", "")
+    if route.startswith("/api/v1/profiles/{profile_id}/study-library") or (
+        route == "/api/v1/profiles/{profile_id}" and request.method == "PATCH"
+    ):
+        return JSONResponse({"error": {"code": "STUDY_INPUT_INVALID"}}, status_code=422,
+                            headers={"Cache-Control": "no-store"})
     # Pydantic's default diagnostics may echo submitted passwords/invites.
     if request.url.path.startswith(('/api/v1/auth/', '/api/v1/support/', '/api/v1/experience/', '/api/v1/admin/support/')):
         code = 'SUPPORT_ADMIN_INVALID_INPUT' if request.url.path.startswith('/api/v1/admin/support/') else 'AUTH_INVALID_INPUT' if request.url.path.startswith('/api/v1/auth/') else 'EXPERIENCE_INVALID_INPUT'
@@ -944,6 +955,11 @@ def create_profile(request: CreateProfileRequest, db: DbSession, http_request: R
         db.rollback()
         raise HTTPException(409, detail={'code': 'PROFILE_ALREADY_EXISTS'}) from None
     return {"profile": _profile_payload(profile)}
+
+
+@app.patch(f"{API_PREFIX}/profiles/{{profile_id}}")
+def edit_profile(profile_id: str, request: RenameProfile, db: DbSession) -> dict:
+    return {"profile": _profile_payload(rename_profile(db, profile_id, request))}
 
 
 @app.get(f"{API_PREFIX}/profiles/{{profile_id}}")

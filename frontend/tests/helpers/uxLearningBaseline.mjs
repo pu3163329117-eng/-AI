@@ -23,7 +23,10 @@ if (createHash('sha256').update(deliveryRaw).digest('hex') !== '09a1dc7043335ff4
   throw new Error('Reading library and report delta changed')
 }
 const deliveryEdits = JSON.parse(deliveryRaw)
+import { restoreStudentCopy } from './studentCopyBaseline.mjs'
+
 export function restoreBeforeFirstReading(path, source) {
+  if (path === 'components/ReadingHomePage.tsx') source = restoreStudentCopy(path, source)
   source = restoreDelivery('local', path, source)
   for (const { after, before } of [...(firstReadingEdits[path] ?? []), ...(dashboardEdits[path] ?? []), ...(deliveryEdits[path] ?? [])].reverse()) {
     if (source.split(after).length !== 2) throw new Error('First reading allowlisted fragment changed: ' + path)
